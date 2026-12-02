@@ -149,8 +149,18 @@
         <textarea id="mCap" rows="5" autocomplete="off"></textarea></label>
       <label class="inline"><input type="checkbox" id="mNone"> 本文がない投稿（開いて確かめた）</label>
       <p><button type="submit" id="mSend">この投稿を登録</button>
-        <button type="button" id="mRemove" class="ghost" title="Instagram で消えていた投稿を、サイトからも消す（画面から取り込んだ投稿と、消えたかもの一覧で「残す」を押した投稿）">この投稿を消す</button>
         <span id="mMsg" class="msg"></span></p>
+    </form>
+  </details>
+
+  <!-- Instagram で消えていた投稿を、URL でサイトからも消す。画面から取り込んだ投稿と、消えたかもの一覧で「残す」を押した投稿(押し間違いの取り消し)が消せる -->
+  <details class="box" id="removeBox">
+    <summary><h2 class="sub">投稿を URL で消す <small>消えていた投稿・「残す」の押し間違い</small></h2></summary>
+    <form id="remove" autocomplete="off">
+      <label>投稿のURL
+        <input id="rUrl" placeholder="https://www.instagram.com/p/…/" autocomplete="off"></label>
+      <p><button type="submit" id="rRemove">この投稿を消す</button>
+        <span id="rMsg" class="msg"></span></p>
     </form>
   </details>
 
