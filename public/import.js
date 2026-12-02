@@ -972,13 +972,14 @@
       })
       .catch(function (e) { then("できませんでした: " + e.message); });
   }
-  document.getElementById("mRemove").addEventListener("click", function () {
-    var msg = document.getElementById("mMsg");
-    var m = document.getElementById("mUrl").value.trim().match(/instagram\.com\/(?:[A-Za-z0-9._]+\/)?(?:p|reel|tv)\/([A-Za-z0-9_-]{5,})/);
+  document.getElementById("remove").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var msg = document.getElementById("rMsg");
+    var m = document.getElementById("rUrl").value.trim().match(/instagram\.com\/(?:[A-Za-z0-9._]+\/)?(?:p|reel|tv)\/([A-Za-z0-9_-]{5,})/);
     if (!m) { msg.textContent = "投稿のURLが読めません（https://www.instagram.com/p/…/ の形）"; return; }
     if (!confirm("Instagram で消えているのを確かめましたか？ この投稿(" + m[1] + ")を、サイトから消します")) return;
     msg.textContent = "消しています…";
-    removeByCode(m[1], function (t) { msg.textContent = t; if (t === "消しました") { document.getElementById("mUrl").value = ""; loadTargets(); } });
+    removeByCode(m[1], function (t) { msg.textContent = t; if (t === "消しました") { document.getElementById("rUrl").value = ""; loadTargets(); } });
   });
 
   // ---------- まだ本文が入っていない投稿の一覧(個人アカウントの人。開いて本文を入れる) ----------
