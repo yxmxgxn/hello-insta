@@ -386,8 +386,18 @@ async function crawlRemove(request, env) {
   const id = WEB_ID + code;
   const row = await env.DB.prepare("SELECT id FROM post WHERE id = ?").bind(id).first();
   if (!row) {
-    const official = await env.DB.prepare("SELECT id FROM post WHERE permalink LIKE ? AND id NOT LIKE 'web:%' LIMIT 1")
+    const official = await env.DB.prepare("SELECT id, keep FROM post WHERE permalink LIKE ? AND id NOT LIKE 'web:%' LIMIT 1")
       .bind(`%/${code}/%`).first();
+    // 公式APIで入っている投稿は、ふつうは「消えたかもしれない投稿」の一覧で消す。
+    // その一覧で「残す」を押した(keep = 1)投稿は、一覧に出なくなるので、押し間違いのときに、ここから消せるようにする
+    if (official && official.keep === 1) {
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM post_fts WHERE id = ?").bind(official.id),
+        env.DB.prepare("DELETE FROM post_collab WHERE post_id = ?").bind(official.id),
+        env.DB.prepare("DELETE FROM post WHERE id = ?").bind(official.id),
+      ]);
+      return json({ ok: true, removed: 1, official: true });
+    }
     return json({ ok: false, removed: 0, reason: official ? "official" : "none" });
   }
   await env.DB.batch([
