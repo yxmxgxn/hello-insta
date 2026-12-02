@@ -968,7 +968,7 @@
       body: JSON.stringify({ code: code }),
     }).then(function (r) { if (r.status === 404) throw new Error("合言葉が違います"); if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
       .then(function (d) {
-        then(d.ok ? "消しました" : d.reason === "official" ? "公式APIで入っている投稿です。「消えたかもしれない投稿」の一覧で消してください" : "サイトに入っていない投稿です");
+        then(d.ok ? "消しました" : d.reason === "official" ? "公式APIで入っている投稿です。「消えたかもしれない投稿」の一覧で消してください（そこで「残す」を押した投稿だけ、ここで消せます）" : "サイトに入っていない投稿です");
       })
       .catch(function (e) { then("できませんでした: " + e.message); });
   }
