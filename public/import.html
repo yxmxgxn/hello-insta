@@ -60,6 +60,9 @@
   .import #manual label { display: grid; gap: 2px; font-size: .85rem; color: var(--muted); }
   .import #manual label.inline { display: flex; gap: 6px; align-items: center; }
   .import #manual input[type=text], .import #manual input:not([type]), .import #manual select, .import #manual textarea { font: inherit; font-size: .95rem; color: var(--text); padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); width: 100%; }
+  .import #gone td:first-child { max-width: none; width: 100%; white-space: normal; overflow: visible; }
+  .import #gone td small { white-space: normal; overflow-wrap: anywhere; margin-top: 2px; }
+  .import #gone td:last-child { width: 1%; padding-left: 14px; }
   .import #history td { white-space: normal; }
   .import #history td small { white-space: normal; }
   /* 削除依頼 */
