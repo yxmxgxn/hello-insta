@@ -1101,7 +1101,7 @@
           a.textContent = lastLabel(p.ts);
           td.appendChild(a);
           var sm = document.createElement("small");
-          sm.textContent = (p.excerpt || "（本文なし）") + (p.seen_at ? "　最後にあった " + lastLabel(p.seen_at) : "　周回でまだ一度も返っていない");
+          sm.textContent = (p.cap || p.excerpt || "（本文なし）") + (p.seen_at ? "　最後にあった " + lastLabel(p.seen_at) : "　周回でまだ一度も返っていない");
           td.appendChild(sm);
           tr.appendChild(td);
           var act = document.createElement("td");

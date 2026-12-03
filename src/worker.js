@@ -686,7 +686,7 @@ const GONE_SQL =
   "WITH r AS (SELECT s.username, s.round_start, " +
   "  (SELECT min(q.ts) FROM post q WHERE q.account = s.username AND q.seen_at >= s.round_start) AS oldest " +
   "  FROM fetch_state s WHERE s.round_at IS NOT NULL AND s.round_start IS NOT NULL AND s.round_at >= s.round_start) " +
-  "SELECT p.id, p.account, ifnull(a.name, p.account) AS name, p.ts, p.permalink, p.excerpt, p.seen_at, r.round_start " +
+  "SELECT p.id, p.account, ifnull(a.name, p.account) AS name, p.ts, p.permalink, p.excerpt, substr(p.caption, 1, 300) AS cap, p.seen_at, r.round_start " +
   "FROM r JOIN post p ON p.account = r.username AND p.ts >= r.oldest AND p.ts < r.round_start " +
   "LEFT JOIN account a ON a.username = p.account " +
   "WHERE p.id NOT LIKE 'web:%' AND p.keep IS NULL AND (p.seen_at IS NULL OR p.seen_at < r.round_start)";
