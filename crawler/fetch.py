@@ -251,7 +251,8 @@ def load_targets() -> list[dict]:
             # 載せるアカウントを複数持つ人(例: 書道用の別アカウント)は、ユーザー名を添えて区別する
             name = NAME_OVERRIDE.get(user) or (m["name"] if len(shown) <= 1 else f"{m['name']}（@{user}）")
             out.setdefault(user, {"username": user, "name": name, "section": sec,
-                                  "groups": ("," + ",".join(m.get("groups", [])) + ",") if m.get("groups") else ""})
+                                  "groups": ("," + ",".join(m.get("groups", [])) + ",") if m.get("groups") else "",
+                                  "member_no": m.get("num")})   # 人の番号(アメブロ検索の m と同じ)。グループ公式にはない
     for user, (name, sec) in EXTRA_ACCOUNTS.items():
         out.setdefault(user, {"username": user, "name": name, "section": sec})
     targets = [t for t in out.values() if t["username"] not in EXCLUDED]

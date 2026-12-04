@@ -760,9 +760,11 @@
   $("oldest").addEventListener("click", jumpOldest);
   $("latest").addEventListener("click", jumpLatest);
 
+  var memberOf = {};   // ユーザー名 → 人の番号
   getJson("/api/accounts")
     .then(function (d) {
       fillAccounts(d.accounts);
+      d.accounts.forEach(function (a) { if (a.member_no != null) memberOf[a.username] = a.member_no; });
       // 収録しているアカウント(投稿が1件以上ある、いまの対象の人)と投稿の数
       var got = d.accounts.filter(function (a) { return a.active && a.posts > 0; });
       var total = got.reduce(function (n, a) { return n + a.posts; }, 0);
@@ -773,7 +775,11 @@
       // URLの条件を復元してから初回表示
       var q = new URLSearchParams(location.search);
       var acc = (q.get("a") || "").split(",");
-      options().forEach(function (o) { o.selected = acc.indexOf(o.value) >= 0; });
+      // ?m=人の番号(アメブロ検索・ポータルと同じ)。その人のアカウントを全部選ぶ。URLには、これまでどおり a で書き戻す
+      var mem = (q.get("m") || "").split(",").filter(Boolean);
+      options().forEach(function (o) {
+        o.selected = acc.indexOf(o.value) >= 0 || (memberOf[o.value] != null && mem.indexOf(String(memberOf[o.value])) >= 0);
+      });
       lastSel = selected().join(",");
       $("act").checked = q.get("act") === "1";
       $("order").value = q.get("order") === "old" ? "old" : "";

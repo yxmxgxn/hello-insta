@@ -63,7 +63,8 @@ CREATE TABLE IF NOT EXISTS account (
   active   INTEGER NOT NULL DEFAULT 1,
   ig_count    INTEGER,           -- Instagram のプロフィールに出ている投稿数(公式APIの media_count か、IG取得が拾った数)
   ig_count_at TEXT,              -- その数を取った日時(JST)
-  groups      TEXT               -- 所属したことがある現役グループの名前(",モーニング娘。,Juice=Juice,")。OG を、グループで絞る(プルダウン)のに使う
+  groups      TEXT,              -- 所属したことがある現役グループの名前(",モーニング娘。,Juice=Juice,")。OG を、グループで絞る(プルダウン)のに使う
+  member_no   INTEGER            -- 人の番号(SNS一覧スプシの1列目。アメブロ検索の m と同じ)。同じ人の複数アカウントで同じ値。グループ公式などは空
 );
 
 -- アカウントごとの取得の進み具合
