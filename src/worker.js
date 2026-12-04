@@ -34,6 +34,7 @@
  * それ以外は静的アセット(public/)へ。
  */
 
+const MAX_ACCOUNTS = 200;   // 1回に絞れるアカウントの数(a=)
 const MAX_Q = 100;         // 検索語の長さの上限
 const PAGE = 100;          // 1回に返す投稿数
 const EXCERPT_LEN = 80;    // 一覧に出す本文の先頭の文字数
@@ -180,12 +181,13 @@ function snippet(caption, terms) {
 function filters(p) {
   const where = [];
   const args = [];
-  const accounts = (p.get("a") || "").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 200);
-  // 共同投稿は、共同投稿者(post_collab)を選んだときにも出す
+  const accounts = (p.get("a") || "").split(",").map((s) => s.trim()).filter(Boolean).slice(0, MAX_ACCOUNTS);
+  // 共同投稿は、共同投稿者(post_collab)を選んだときにも出す。
+  // D1 は1つのクエリに束縛できる値が100個までなので、アカウントの一覧は JSON 1つにして渡す(json_each で開く)
   if (accounts.length) {
-    const qs = accounts.map(() => "?").join(",");
-    where.push(`(account IN (${qs}) OR id IN (SELECT post_id FROM post_collab WHERE account IN (${qs})))`);
-    args.push(...accounts, ...accounts);
+    const list = JSON.stringify(accounts);
+    where.push("(account IN (SELECT value FROM json_each(?)) OR id IN (SELECT post_id FROM post_collab WHERE account IN (SELECT value FROM json_each(?))))");
+    args.push(list, list);
   } else if (p.get("act") === "1") {
     // アカウントを選んでいないときだけ、現役グループの人に絞る(選んでいれば、その人たちを出す)
     const act = `SELECT username FROM account WHERE active = 1 AND (${ACTIVE_SECTIONS.map(() => "section LIKE ?").join(" OR ")})`;
