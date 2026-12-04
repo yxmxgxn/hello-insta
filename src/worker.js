@@ -74,8 +74,8 @@ function json(obj, status = 200, cache = "no-store") {
   return new Response(JSON.stringify(obj), {
     status,
     // API の応答は、検索エンジンに載せない(画面が読み込む抜粋が、検索結果に出ないように)。
-    // robots.txt では /api/ を閉じない(閉じると、この指示が読まれない)
-    headers: { "content-type": "application/json; charset=utf-8", "cache-control": cache, "x-robots-tag": "noindex" },
+    // robots.txt でも /api/ を閉じてある(アメブロ検索・TikTok検索と同じ形)。こちらは、読まれたときの保険
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": cache, "x-robots-tag": "noindex, nofollow" },
   });
 }
 
