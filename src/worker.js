@@ -34,7 +34,7 @@
  * それ以外は静的アセット(public/)へ。
  */
 
-const MAX_ACCOUNTS = 200;   // 1回に絞れるアカウントの数(a=)
+const MAX_ACCOUNTS = 200;   // 1回に絞れるアカウントの数(a=)。超えたら 400 { error: "toomany", max }(アメブロの m= も同じ)
 const MAX_Q = 100;         // 検索語の長さの上限
 const PAGE = 30;           // 1回に返す投稿数(アメブロ・TikTok と同じ)
 const EXCERPT_LEN = 80;    // 一覧に出す本文の先頭の文字数
@@ -181,7 +181,8 @@ function snippet(caption, terms) {
 function filters(p) {
   const where = [];
   const args = [];
-  const accounts = (p.get("a") || "").split(",").map((s) => s.trim()).filter(Boolean).slice(0, MAX_ACCOUNTS);
+  const accounts = [...new Set((p.get("a") || "").split(",").map((s) => s.trim()).filter(Boolean))];
+  const toomany = accounts.length > MAX_ACCOUNTS;   // 超えたら黙って切らずに、呼んだ側にエラーを返す
   // 共同投稿は、共同投稿者(post_collab)を選んだときにも出す。
   // D1 は1つのクエリに束縛できる値が100個までなので、アカウントの一覧は JSON 1つにして渡す(json_each で開く)
   if (accounts.length) {
@@ -203,13 +204,14 @@ function filters(p) {
     where.push("id IN (SELECT id FROM post_fts WHERE post_fts MATCH ?)");
     args.push(built.match);
   }
-  return { where, args, notonly: !!(built && built.onlyNot) };
+  return { where, args, notonly: !!(built && built.onlyNot), toomany };
 }
 
 // 新しい順(order=old なら古い順)。人気順はやめた。いいね数での並べ替えは公開画面では使わない
 async function handlePosts(url, env) {
   const p = url.searchParams;
-  const { where, args, notonly } = filters(p);
+  const { where, args, notonly, toomany } = filters(p);
+  if (toomany) return json({ error: "toomany", max: MAX_ACCOUNTS, posts: [], more: false }, 400);
   if (notonly) return json({ error: "notonly", posts: [], more: false });   // 含まない語(-)だけでは探せない
   const before = p.get("before") || "";
   // order=old は古い順(続きの before は「これより新しいもの」になる)
@@ -237,7 +239,8 @@ async function handleCalendar(url, env) {
   const ym = p.get("ym") || "";
   p.delete("from");
   p.delete("to");
-  const { where, args } = filters(p);
+  const { where, args, toomany } = filters(p);
+  if (toomany) return json({ error: "toomany", max: MAX_ACCOUNTS }, 400);
   // ym なし: 月ごとの件数(年×月の表と、いつから・いつまでの選択肢に使う)
   if (!ym) {
     const { results } = await env.DB
