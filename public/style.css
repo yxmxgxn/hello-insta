@@ -19,9 +19,6 @@
   /* 淡い〜濃いの段階(選んだ人の札・カレンダー)。アメブロ検索は緑の段階を持つが、ここは --accent から混ぜて作る */
   --cell0: #f0f0ec;
   --cell1: color-mix(in srgb, var(--accent) 22%, var(--surface));
-  --cell2: color-mix(in srgb, var(--accent) 48%, var(--surface));
-  --cell3: color-mix(in srgb, var(--accent) 74%, var(--surface));
-  --cell4: var(--accent);
 }
 
 * { box-sizing: border-box; }
@@ -88,7 +85,6 @@ select {
   white-space: nowrap;
 }
 .ghost:hover { color: var(--accent); border-color: var(--accent); }
-.hint { margin: 0; font-size: .8rem; color: var(--muted); }
 
 /* ---- メンバー選択(アメブロ検索の .tag・.panel・.chip と同じ形) ---- */
 .gbtn[hidden], .gaccs[hidden], .picked[hidden] { display: none; }   /* display:flex が hidden を打ち消すのを防ぐ */
@@ -119,7 +115,7 @@ select {
   border-radius: 10px;
   background: var(--bg);
 }
-.picked { align-items: center; font-size: .82rem; }
+.picked { align-items: center; font-size: .82rem; margin-top: 10px; }
 .plabel { color: var(--muted); }
 .pk {
   padding: 3px 10px;
@@ -160,7 +156,6 @@ select {
 .gall { flex-basis: 100%; display: flex; justify-content: flex-end; }
 .panel .other { display: block; }
 .panel .other[hidden] { display: none; }
-.picked { margin-top: 10px; }
 .dfield { display: flex; align-items: center; gap: 6px; }
 .dfield[hidden] { display: none; }
 .dsel { display: inline-flex; gap: 2px; }
@@ -219,6 +214,7 @@ select {
 /* ---- 一覧(アメブロ検索の .results と同じカードの形) ---- */
 .list { list-style: none; margin: 0; padding: 0; }
 .list li {
+  position: relative;
   padding: 14px 16px;
   margin-bottom: 10px;
   background: var(--surface);
@@ -232,7 +228,6 @@ select {
   font-size: .8rem; font-weight: 600; text-decoration: underline dotted; cursor: pointer;
 }
 /* 名前を押したときの小さなメニュー(暫定) */
-.list li { position: relative; }
 .nmenu {
   position: absolute; z-index: 10; left: 16px; right: 16px; max-width: 320px; margin-top: 4px;
   display: flex; flex-direction: column; padding: 4px;
