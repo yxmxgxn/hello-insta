@@ -10,6 +10,7 @@
  *
  * クローラ用API (Authorization: Bearer <CRAWL_TOKEN>。未設定なら存在しないことにする)
  *   GET  /api/crawl/state      アカウントごとの取得の進み具合
+ *   GET  /api/crawl/accounts   取り込みページ用の、アカウントごとの取得の状態・件数の内訳(公開の /api/accounts には出さない)
  *   POST /api/crawl/accounts   SNSスプシ由来の対象アカウントを丸ごと差し替え(外れた人は active=0)。
  *                              remove の人は、アカウントと投稿を D1 から消す(載せないと決めた人)。
  *                              drop の人(個人アカウントのOG)も消す。ただし公式APIで入った投稿がある人は残す
@@ -272,7 +273,27 @@ async function handleDay(url, env) {
   return json({ posts: results.slice(0, DAY_MAX), truncated }, 200, "public, max-age=300");
 }
 
-async function handleAccounts(env, withSrc) {
+// 公開(GET /api/accounts): 画面に要る項目だけ。取得の状態・件数の内訳など、取り込みページ用の値は返さない
+async function handleAccounts(env) {
+  const [accounts, latest] = await env.DB.batch([
+    env.DB.prepare(
+      // error は、画面が「取得不可(個人アカウント)」の人を見分けるのにだけ使う。エラーの中身は返さない
+      "SELECT a.username, a.name, a.section, a.active, " +
+      "CASE WHEN s.last_error LIKE '%個人アカウント%' THEN '個人アカウント' END AS error, " +
+      "(SELECT COUNT(*) FROM post WHERE account = a.username) AS posts, " +
+      "(SELECT MIN(ts) FROM post WHERE account = a.username) AS first, " +
+      "(SELECT MAX(ts) FROM post WHERE account = a.username) AS last, a.groups " +
+      "FROM account a LEFT JOIN fetch_state s ON s.username = a.username ORDER BY a.active DESC, a.sort"),
+    env.DB.prepare("SELECT MAX(ts) AS ts FROM post"),
+  ]);
+  return json({
+    accounts: accounts.results,
+    latest: latest.results[0] ? latest.results[0].ts : null,
+  }, 200, "public, max-age=300");
+}
+
+// 管理用(GET /api/crawl/accounts。合言葉つき): 取り込みページの表に要る、取得の状態・件数の内訳・経路ごとの件数
+async function crawlAccountsDetail(env) {
   const [accounts, latest, srcRows] = await env.DB.batch([
     env.DB.prepare(
       "SELECT a.username, a.name, a.section, a.active, s.last_error AS error, " +
@@ -292,21 +313,18 @@ async function handleAccounts(env, withSrc) {
       "(SELECT MAX(added_at) FROM post WHERE account = a.username) AS last_added, a.ig_count, a.ig_count_at, a.groups " +
       "FROM account a LEFT JOIN fetch_state s ON s.username = a.username ORDER BY a.active DESC, a.sort"),
     env.DB.prepare("SELECT MAX(ts) AS ts FROM post"),
-    // 取り込みページ用: 経路ごとの件数(?src=1 のときだけ)
-    env.DB.prepare(withSrc ? "SELECT account, ifnull(source, 'unknown') AS source, COUNT(*) AS n FROM post GROUP BY account, source" : "SELECT 1 WHERE 0"),
+    env.DB.prepare("SELECT account, ifnull(source, 'unknown') AS source, COUNT(*) AS n FROM post GROUP BY account, source"),
   ]);
-  if (withSrc) {
-    const by = new Map();
-    for (const r of srcRows.results) {
-      if (!by.has(r.account)) by.set(r.account, {});
-      by.get(r.account)[r.source] = r.n;
-    }
-    for (const a of accounts.results) a.src = by.get(a.username) || {};
+  const by = new Map();
+  for (const r of srcRows.results) {
+    if (!by.has(r.account)) by.set(r.account, {});
+    by.get(r.account)[r.source] = r.n;
   }
+  for (const a of accounts.results) a.src = by.get(a.username) || {};
   return json({
     accounts: accounts.results,
     latest: latest.results[0] ? latest.results[0].ts : null,
-  }, 200, "public, max-age=300");
+  });
 }
 
 /* ============================ 削除・公開停止の依頼 ============================ */
@@ -1228,7 +1246,7 @@ export default {
     try {
       if (p === "/api/posts" && request.method === "GET") return await cached(request, ctx, () => handlePosts(url, env));
       if (p === "/api/calendar" && request.method === "GET") return await cached(request, ctx, () => handleCalendar(url, env));
-      if (p === "/api/accounts" && request.method === "GET") return await cached(request, ctx, () => handleAccounts(env, url.searchParams.get("src") === "1"));
+      if (p === "/api/accounts" && request.method === "GET") return await cached(request, ctx, () => handleAccounts(env));
       if (p === "/api/day" && request.method === "GET") return await cached(request, ctx, () => handleDay(url, env));
       if (p === "/api/takedown" && request.method === "POST") return await handleTakedown(request, env, ctx);
     } catch (e) {
@@ -1241,6 +1259,7 @@ export default {
         const route = `${request.method} ${p.slice("/api/crawl/".length)}`;
         if (route === "GET state") return await crawlState(env);
         if (route === "POST accounts") return await crawlAccounts(request, env);
+        if (route === "GET accounts") return await crawlAccountsDetail(env);
         if (route === "POST posts") return await crawlPosts(request, env);
         if (route === "POST error") return await crawlError(request, env);
         if (route === "POST paste") return await crawlPaste(request, env);

@@ -761,10 +761,9 @@
     try { localStorage.setItem("officialOpen", officialBox.open ? "1" : "0"); } catch (e) { /* 覚えられなくてもよい */ }
   });
 
-  // ---------- 対象の一覧(公開APIの accounts から、個人アカウントの人だけ) ----------
+  // ---------- 対象の一覧(管理用の accounts から、個人アカウントの人だけ) ----------
   function loadTargets() {
-    // サイト側(Worker)のキャッシュは URL ごとなので、毎回違う URL にして最新の件数を取る
-    fetch("/api/accounts?src=1&fresh=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
+    fetch("/api/crawl/accounts", { headers: { authorization: "Bearer " + token }, cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
       // 拾う・受け付けるのは対象アカウント全員。表は個人アカウントの人と公式APIで取れる人に分けて出す
       targets = {};
       var names = {};
