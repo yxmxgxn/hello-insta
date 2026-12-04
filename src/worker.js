@@ -36,7 +36,7 @@
 
 const MAX_ACCOUNTS = 200;   // 1回に絞れるアカウントの数(a=)
 const MAX_Q = 100;         // 検索語の長さの上限
-const PAGE = 100;          // 1回に返す投稿数
+const PAGE = 30;           // 1回に返す投稿数(アメブロ・TikTok と同じ)
 const EXCERPT_LEN = 80;    // 一覧に出す本文の先頭の文字数
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
