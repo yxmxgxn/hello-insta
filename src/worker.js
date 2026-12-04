@@ -2,7 +2,7 @@
  * ハロプロ Instagram 投稿アーカイブ Worker (Static Assets 併用)
  *
  * 公開API
- *   GET /api/posts?a=&act=&order=&from=&to=&q=&before=   投稿を新しい順に100件ずつ。a はユーザー名のカンマ区切り。act=1 は(a が無いとき)現役グループの人だけ
+ *   GET /api/posts?a=&act=&order=&from=&to=&d=&q=&before=   投稿を新しい順に30件ずつ。a はユーザー名のカンマ区切り。act=1 は(a が無いとき)現役グループの人だけ
  *   GET /api/calendar?ym=YYYY-MM&a=&q=        その月の日ごとの投稿数(a / q の条件込み)。ym なしなら月ごとの投稿数
  *   GET /api/accounts                         絞り込み用のアカウント一覧
  *   GET /api/day?d=YYYY-MM-DD                 その日の投稿を時刻の順に(/day のページ用)
@@ -39,6 +39,7 @@ const MAX_Q = 100;         // 検索語の長さの上限
 const PAGE = 30;           // 1回に返す投稿数(アメブロ・TikTok と同じ)
 const EXCERPT_LEN = 80;    // 一覧に出す本文の先頭の文字数
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const PERIOD_RE = /^\d{4}(-\d{2}(-\d{2})?)?$/;   // 期間: 年・年月・年月日
 
 /* ============================ 正規化・bigram ============================ */
 
@@ -195,10 +196,14 @@ function filters(p) {
     where.push(`(account IN (${act}) OR id IN (SELECT post_id FROM post_collab WHERE account IN (${act})))`);
     args.push(...ACTIVE_SECTIONS.map((s) => s + "%"), ...ACTIVE_SECTIONS.map((s) => s + "%"));
   }
-  const from = p.get("from") || "";
-  const to = p.get("to") || "";
-  if (DATE_RE.test(from)) { where.push("ts >= ?"); args.push(from); }
-  if (DATE_RE.test(to)) { where.push("ts < ?"); args.push(to + " 99"); } // その日の終わりまで
+  // 期間: from / to / d は、"2026" / "2026-03" / "2026-03-05" のどれでもよい(ts の前方一致。アメブロ検索と同じ)。
+  // from はその年・月・日の初めから、to はその年・月・日の終わりまで。d があれば、その期間だけ
+  const dd = p.get("d") || "";
+  let from = p.get("from") || "";
+  let to = p.get("to") || "";
+  if (PERIOD_RE.test(dd)) { from = dd; to = dd; }
+  if (PERIOD_RE.test(from)) { where.push("ts >= ?"); args.push(from); }
+  if (PERIOD_RE.test(to)) { where.push("ts < ?"); args.push(to + "~"); }   // "~" は数字・空白より後ろ。to の期間の終わりまでを含む
   const built = buildMatch(p.get("q") || "");
   if (built && built.match) {
     where.push("id IN (SELECT id FROM post_fts WHERE post_fts MATCH ?)");
