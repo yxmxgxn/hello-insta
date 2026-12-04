@@ -129,16 +129,16 @@ GROUP_OFFICIAL: dict[str, str] = {
 # ここに書いた人は、D1 からもアカウントと投稿を消す(Worker の /api/crawl/accounts の remove)
 EXCLUDED: dict[str, str] = {
     "kanami_ishiguri.official": "鍵アカウント(非公開)で、公式APIでも IG取得でも何も取れない",
-    "chabu_kannagi": "猫の写真のアカウントで、本人の投稿ではない",
-    "liqinyao0111": "ごく個人的な日常のアカウントなので、載せない",
+    "chabu_kannagi": "本人の投稿ではない",
+    "liqinyao0111": "管理人の判断で載せない",
     # 以下、管理人の判断で載せない(個人アカウントで集めていなかった人)
-    "rio_kitagawa_tx": "管理人の判断で載せない(北川莉央)",
-    "attchu": "管理人の判断で載せない(稲葉貴子)",
-    "mikataressa": "管理人の判断で載せない(ミカ)",
-    "muratamegumi33": "管理人の判断で載せない(村田めぐみ)",
-    "meg_5683": "管理人の判断で載せない(村上愛)",
-    "helloproject_stream": "管理人の判断で載せない(HELLO!PROJECT STREAM)",
-    "hello_shop_official": "管理人の判断で載せない(ハロショ。グッズの情報のため)",
+    "rio_kitagawa_tx": "管理人の判断で載せない",
+    "attchu": "管理人の判断で載せない",
+    "mikataressa": "管理人の判断で載せない",
+    "muratamegumi33": "管理人の判断で載せない",
+    "meg_5683": "管理人の判断で載せない",
+    "helloproject_stream": "管理人の判断で載せない",
+    "hello_shop_official": "管理人の判断で載せない",
 }
 
 # 表示名を、スプシの名前ではなく、ここで決めるアカウント: ユーザー名 → 表示名。
