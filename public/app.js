@@ -26,8 +26,13 @@
     return p;
   }
 
-  function getJson(url) {
-    return fetch(url).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+  function getJson(url, keepError) {
+    return fetch(url).then(function (r) {
+      if (r.ok) return r.json();
+      // 選んだ人が多すぎるときは、画面に理由を出すために中身を読む
+      if (keepError && r.status === 400) return r.json();
+      throw new Error(r.status);
+    });
   }
 
   /* ---------- アカウント ---------- */
@@ -393,11 +398,15 @@
     }
     $("status").textContent = "読み込み中…";
     $("more").hidden = true;
-    getJson("/api/posts?" + p.toString())
+    getJson("/api/posts?" + p.toString(), true)
       .then(function (d) {
         if (my !== listNo) return; // 後から出した条件の結果を優先
         d.posts.forEach(function (post) { $("list").appendChild(row(post, q)); });
         if (d.posts.length) lastTs = d.posts[d.posts.length - 1].ts;
+        if (d.error === "toomany") {
+          $("status").textContent = "一度に選べるのは" + d.max + "人までです。人数を減らしてください";
+          return;
+        }
         if (d.error === "notonly") {
           $("status").textContent = "「-」の付いた語（含まない語）だけでは探せません。含む語と一緒に使ってください";
           return;
