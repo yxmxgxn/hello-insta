@@ -1,37 +1,42 @@
 @charset "UTF-8";
-/* 余白・文字の大きさ・部品の形は、アメブロ検索(ameblo.karin-archive.com)の style.css にそろえる。
-   違うのは色だけ。色は --accent の1色から作り(下の --cell* も)、--accent を変えれば全体が変わる */
+/* ハロプロ検索(アメブロ・インスタ・TikTok)の style.css は、同じ並び・同じ書き方にそろえてある。
+   サイトごとに違うのは、1 の配色・フォントと、5・6・7 の「サイト固有の書き方」、12 のサイト固有の部品だけ。
+   1 配色 / 2 基本 / 3 フォーム部品 / 4 検索欄 / 5 メンバー選択 / 6 カレンダー / 7 一覧
+   8 フッター / 9 説明ページ / 10 日付で見る(/day) / 11 削除依頼フォーム / 12 サイト固有
+   色は --accent と --beige(カレンダーの淡い側)で決める。--accent を変えれば全体が変わる */
+
+/* ---------- 1. 配色・フォント(サイトごとに違うのは、--font・--accent・--beige) ---------- */
 :root {
   /* 端末がダークモードでも常に明るい配色で出す(ブラウザの自動ダーク化も止める) */
   color-scheme: only light;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --accent: #695245;   /* 初代(2010年)の Instagram のアイコンの茶色。白に対して 7.26:1 で、文字にもそのまま使える */
+  --beige: #CCBFB3;   /* カレンダーの淡い側 */
+  --accent-ink: #ffffff;   /* --accent の上の文字 */
   --bg: #ffffff;
   --surface: #ffffff;
   --text: #1f1f1f;
   --muted: #6b6b6b;
   --line: #e3e3e3;
-  /* 初代(2010年)の Instagram のアイコンの色。画像の上半分の茶色・下半分のベージュの、平らなところの中央値。
-     茶色は白に対して 7.26:1 で、文字にもそのまま使える(アメブロ検索がアメブロの緑をそのまま使うのと同じ考え) */
-  --accent: #695245;        /* アイコンの茶色 */
-  --beige: #CCBFB3;         /* アイコンのベージュ。カレンダーの淡い側 */
-  --accent-ink: #ffffff;
   --mark: #fff0a8;
   --mark-ink: #1f1f1f;
-  /* 淡い〜濃いの段階(選んだ人の札・カレンダー)。アメブロ検索は緑の段階を持つが、ここは --accent から混ぜて作る */
   --cell0: #f0f0ec;
-  --cell1: color-mix(in srgb, var(--accent) 22%, var(--surface));
+  --cell1: color-mix(in srgb, var(--accent) 22%, var(--surface));   /* 選んだ人の札・淡い面 */
 }
 
+/* ---------- 2. 基本 ---------- */
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scrollbar-gutter: stable; }   /* 一覧の長さでスクロールバーが出入りしても、横にずれないように */
 body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  /* Webフォントは読み込まない。Instagram 公式サイトと同じ並び(端末の標準のフォントで出す) */
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: var(--font);   /* Webフォントは読み込まない(端末の標準のフォントで出す) */
   line-height: 1.7;
 }
 main, .site-head, .site-foot { max-width: 760px; margin: 0 auto; padding: 0 16px; }
+main.wide, .site-head.wide, .site-foot.wide { max-width: 1040px; }   /* /day だけ広い */
+[hidden] { display: none !important; }   /* display:flex などが hidden 属性に勝たないように。部品ごとには書かない */
 
 .site-head { padding-top: 28px; padding-bottom: 8px; }
 .site-head h1 { margin: 0; font-size: 1.5rem; letter-spacing: .02em; }
@@ -40,25 +45,8 @@ main, .site-head, .site-foot { max-width: 760px; margin: 0 auto; padding: 0 16px
 .lead.sec { font-size: .85rem; margin-top: 6px; }
 .lead a { color: inherit; }
 
-.search {
-  margin: 16px 0 8px;
-  padding: 16px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-}
-.q-row { display: flex; gap: 8px; }
-input, select, button { font: inherit; color: var(--text); }
-.q-row input {
-  flex: 1;
-  min-width: 0;
-  font-size: 1.05rem;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--bg);
-}
-.q-row input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* ---------- 3. フォーム部品 ---------- */
+input, select, textarea, button { font: inherit; color: var(--text); }
 button {
   cursor: pointer;
   border: 0;
@@ -75,6 +63,7 @@ select {
   padding: 5px 8px;
   max-width: 60vw;
 }
+.q-row input:focus, select:focus, .td input:focus, .td textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .ghost {
   padding: 6px 10px;
   background: transparent;
@@ -86,8 +75,49 @@ select {
 }
 .ghost:hover { color: var(--accent); border-color: var(--accent); }
 
-/* ---- メンバー選択(アメブロ検索の .tag・.panel・.chip と同じ形) ---- */
-.gbtn[hidden], .gaccs[hidden], .picked[hidden] { display: none; }   /* display:flex が hidden を打ち消すのを防ぐ */
+/* ---------- 4. 検索欄 ---------- */
+.search {
+  margin: 16px 0 8px;
+  padding: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.q-row { display: flex; gap: 8px; }
+.q-row input {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.05rem;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+}
+/* 検索欄の下の行(メンバー選択・チェック・並び・期間) */
+.opts { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 12px; align-items: center; font-size: .9rem; color: var(--muted); }
+.opts label { display: flex; align-items: center; gap: 6px; }
+.opts .chk { gap: 4px; }
+.chk input { accent-color: var(--accent); width: 16px; height: 16px; }
+.pick-open {
+  padding: 5px 12px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  font-weight: 400;
+  font-size: .9rem;
+}
+.pick-open[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+/* 期間(年・月)。選ぶ前後で幅が変わって画面が動かないよう、いちばん長い選択肢の幅に固定しておく */
+.dfield { display: flex; align-items: center; gap: 6px; }
+.dsel { display: inline-flex; gap: 2px; }
+.dsel .y { width: 5.7em; }
+.dsel .m { width: 4.3em; }
+.dsel select:disabled { opacity: .5; }
+.dsel select { max-width: none; padding: 5px 4px; }
+/* メンバー選択のパネル(開閉は hidden 属性) */
+.panel { margin-top: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+
+/* ---------- 5. メンバー選択(インスタ・TikTok: グループのボタン → アカウントのボタン) ---------- */
 .gbtn, .gaccs, .picked { display: flex; flex-wrap: wrap; gap: 6px; }
 .gb, .ab {
   padding: 4px 10px;
@@ -115,7 +145,7 @@ select {
   border-radius: 10px;
   background: var(--bg);
 }
-.picked { align-items: center; font-size: .82rem; margin-top: 10px; }
+.picked { align-items: center; font-size: .82rem; margin-top: 10px; }   /* 選んだ人の札 */
 .plabel { color: var(--muted); }
 .pk {
   padding: 3px 10px;
@@ -128,25 +158,7 @@ select {
 }
 .pk:hover { background: var(--accent); color: var(--accent-ink); }
 .other { align-self: flex-start; max-width: 100%; }
-.gb[hidden] { display: none; }
-.chk { display: flex; align-items: center; gap: 4px; font-size: .9rem; color: var(--muted); }
-.chk input { accent-color: var(--accent); width: 16px; height: 16px; }
 #other option.off { color: var(--muted); }
-/* ---- 検索欄の下の行・メンバー選択のパネル(アメブロ検索と同じ形) ---- */
-.opts { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 12px; align-items: center; font-size: .9rem; color: var(--muted); }
-.opts label { display: flex; align-items: center; gap: 6px; }
-.opts .chk { gap: 4px; }
-.pick-open {
-  padding: 5px 12px;
-  background: var(--bg);
-  color: var(--text);
-  border: 1px solid var(--line);
-  font-weight: 400;
-  font-size: .9rem;
-}
-.pick-open[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
-.panel { margin-top: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
-.panel[hidden] { display: none; }
 .panel > * + * { margin-top: 10px; }
 .panel .gaccs { padding: 0; border: 0; }
 /* 「その他のアカウント」と同じ行の右端に「閉じる」(一番下の行を増やさない) */
@@ -155,17 +167,8 @@ select {
 .panel-r #pick-close { margin-left: auto; flex: none; }
 .gall { flex-basis: 100%; display: flex; justify-content: flex-end; }
 .panel .other { display: block; }
-.panel .other[hidden] { display: none; }
-.dfield { display: flex; align-items: center; gap: 6px; }
-.dfield[hidden] { display: none; }
-.dsel { display: inline-flex; gap: 2px; }
-/* 選ぶ前後で幅が変わって画面が動かないよう、いちばん長い選択肢の幅に固定しておく */
-.dsel .y { width: 5.7em; }
-.dsel .m { width: 4.3em; }
-.dsel select:disabled { opacity: .5; }
-.dsel select { max-width: none; padding: 5px 4px; }
 
-/* ---- カレンダー(アメブロ検索の .cal・.days と同じ形) ---- */
+/* ---------- 6. カレンダー(年×月の表と、月の日ごと。投稿のある月・日は4段階) ---------- */
 .cal {
   margin: 12px 0;
   padding: 14px 16px;
@@ -173,19 +176,19 @@ select {
   border: 1px solid var(--line);
   border-radius: 12px;
 }
-/* 年が左・月が上の表(アメブロ検索の .years と同じ形) */
+/* 年が左・月が上の表 */
 .years { display: grid; grid-template-columns: 3.2em repeat(12, minmax(0, 1fr)); gap: 3px; margin-bottom: 14px; font-size: .72rem; }
 .years .yl { color: var(--muted); align-self: center; font-variant-numeric: tabular-nums; }
 .years .mh { color: var(--muted); text-align: center; }
 .years:empty { display: none; }
 .ymc, .day {
   padding: 0; border: 1px solid transparent; border-radius: 4px;
-  background: var(--cell0); color: var(--text); font: inherit; font-weight: 400; line-height: 1.2;
+  background: var(--cell0); color: var(--text); font-weight: 400; line-height: 1.2;
   font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .ymc { min-height: 26px; }
 .ymc:disabled { cursor: default; }
-.ymc.cur { box-shadow: inset 0 -2px 0 var(--text); }
+.ymc.cur { box-shadow: inset 0 -2px 0 var(--text); }   /* 下のカレンダーに出している月 */
 .cal-head { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; }
 .cal-head strong { flex: 1; text-align: center; font-size: .95rem; }
 .cal-head button { background: transparent; color: var(--accent); padding: 4px 10px; border: 1px solid var(--line); font-weight: 400; }
@@ -193,12 +196,12 @@ select {
 .cal-head .latest { margin-left: 6px; font-size: .78rem; padding: 4px 8px; white-space: nowrap; }
 .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; margin-bottom: 6px; font-size: .8rem; }
 .cal-grid .dow { text-align: center; font-size: .72rem; color: var(--muted); }
-/* 日付の横に件数(アメブロ検索の .days と同じ「日/件数件」) */
+/* 日付の横に件数(「日/件数件」) */
 .day { min-height: 30px; display: flex; align-items: center; justify-content: center; }
 .day:disabled { cursor: default; color: var(--muted); }
 .day small { font-size: .68rem; opacity: .85; margin-left: 1px; }
-/* 投稿のある月・日は4段階(アメブロ検索と同じ)。少ないほどアイコンのベージュ、多いほど茶色。
-   l1・l2 は黒字、l3・l4 は白字(どれも 4.5:1 以上) */
+.day.today span:first-child { text-decoration: underline; }
+/* 件数の4段階: 少ないほど --beige、多いほど --accent。l1・l2 は黒字、l3・l4 は白字(--accent は、白字が読める濃さにする) */
 .ymc.l1, .day.l1 { background: var(--beige); }
 .ymc.l2, .day.l2 { background: color-mix(in srgb, var(--accent) 35%, var(--beige)); }
 .ymc.l3, .day.l3 { background: color-mix(in srgb, var(--accent) 75%, var(--beige)); color: var(--accent-ink); }
@@ -209,11 +212,10 @@ select {
   .years { grid-template-columns: 2.4em repeat(12, minmax(0, 1fr)); gap: 2px; font-size: .6rem; letter-spacing: -.03em; }
   .day small .u { display: none; }
 }
-.day.today span:first-child { text-decoration: underline; }
 
-/* ---- 一覧(アメブロ検索の .results と同じカードの形) ---- */
-.list { list-style: none; margin: 0; padding: 0; }
-.list li {
+/* ---------- 7. 一覧(トップの .list・/day の .results。どちらも同じカード) ---------- */
+.list, .results { list-style: none; margin: 0; padding: 0; }
+.list li, .results li {
   position: relative;
   padding: 14px 16px;
   margin-bottom: 10px;
@@ -221,12 +223,21 @@ select {
   border: 1px solid var(--line);
   border-radius: 10px;
 }
-.co-x { margin: 0 6px 0 -2px; font-size: .8rem; color: var(--muted); }
+.results:empty { min-height: 70vh; }   /* 読み込み中の空の一覧。高さが無いと下の部分が上がってきてページが揺れる */
+.results.loading { opacity: .45; transition: opacity .15s; }   /* 次の結果が届くまで前の結果を薄く残す(一覧を空にすると画面が詰まってピクッと動くため) */
+mark { background: var(--mark); color: var(--mark-ink); padding: 0 1px; border-radius: 2px; }
+.status { min-height: 1.7em; margin: 12px 2px; font-size: .9rem; color: var(--muted); }
+.more { display: block; margin: 8px auto 24px; background: transparent; color: var(--accent); border: 1px solid var(--accent); }
 .meta { font-size: .8rem; color: var(--muted); margin-right: 6px; font-variant-numeric: tabular-nums; }   /* 数字の幅をそろえる(名前の位置が、時刻によってずれない) */
 .name {
   padding: 0; margin-right: 8px; border: 0; background: none; color: var(--text);
   font-size: .8rem; font-weight: 600; text-decoration: underline dotted; cursor: pointer;
 }
+/* 本文の抜粋は黒い文字(リンクにしない)。トップと /day 共通 */
+.list .text, .results .text { margin: 2px 0 0; font-size: .92rem; color: var(--text); overflow-wrap: anywhere; }
+.results .meta { margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; font-size: .8rem; color: var(--muted); }
+.results .meta time { font-variant-numeric: tabular-nums; }
+.results .meta .who { color: var(--text); font-weight: 600; }
 /* 名前を押したときの小さなメニュー(暫定) */
 .nmenu {
   position: absolute; z-index: 10; left: 16px; right: 16px; max-width: 320px; margin-top: 4px;
@@ -240,14 +251,7 @@ select {
 }
 .nmenu button:hover, .nmenu a:hover, .nmenu button:focus-visible, .nmenu a:focus-visible { background: var(--cell0); }
 .nmenu a { color: var(--accent); }
-.type { font-size: .72rem; padding: 0 6px; border: 1px solid var(--line); border-radius: 4px; color: var(--muted); }
-/* 仕組みのページの、コードの表示 */
-main.doc code { font-size: .86em; background: var(--cell0); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
-main.doc pre { overflow-x: auto; background: var(--cell0); padding: 12px 14px; border-radius: 8px; font-size: .8rem; line-height: 1.6; }
-main.doc pre code { background: none; padding: 0; overflow-wrap: normal; }
-/* 本文の抜粋は黒い文字(リンクにしない)。トップと /day 共通 */
-.list .text, .results .text { margin: 2px 0 0; font-size: .92rem; color: var(--text); overflow-wrap: anywhere; }
-/* 投稿の下の操作の行:「▶ ここで見る」と「Instagram で見る ↗」 */
+/* 投稿の下の操作の行:「▶ ここで見る」と「(サイト名) で見る ↗」 */
 .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 8px; }
 .see {
   padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px;
@@ -255,6 +259,74 @@ main.doc pre code { background: none; padding: 0; overflow-wrap: normal; }
 }
 .see:hover { color: var(--accent); border-color: var(--accent); }
 .open { font-size: .78rem; color: var(--accent); }
+
+/* ---------- 8. フッター ---------- */
+.site-foot { padding-top: 16px; padding-bottom: 40px; font-size: .78rem; color: var(--muted); border-top: 1px solid var(--line); margin-top: 24px; }
+.site-foot p { margin: 4px 0; }
+.site-foot a { color: inherit; }
+/* 「このサイトを紹介する」 */
+.site-foot .share { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 10px 0; }
+.site-foot .share .ghost { padding: 3px 10px; font-size: .78rem; }
+
+/* ---------- 9. 説明ページ(/about・/tech・/links など) ---------- */
+main.doc { line-height: 1.8; }
+.doc-lead { font-size: 1.05rem; margin: 0 0 28px; color: var(--text); }
+main.doc h2 { margin-top: 32px; margin-bottom: 12px; font-size: 1.3rem; border-bottom: 2px solid var(--line); padding-bottom: 6px; }
+main.doc h3 { margin-top: 20px; margin-bottom: 8px; font-size: 1.1rem; }
+main.doc h3 + p { margin-top: 0; }
+main.doc p { margin: 8px 0; }
+main.doc ul, main.doc ol { margin: 8px 0; padding-left: 24px; }
+main.doc li { margin: 6px 0; }
+main.doc a { color: inherit; text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 3px; }
+main.doc a:hover { color: var(--accent); text-decoration-color: var(--accent); }
+main.doc strong { color: var(--accent); font-weight: 600; }
+main.doc code { font-family: ui-monospace, SFMono-Regular, Consolas, "Courier New", monospace; font-size: .9em; background: var(--cell0); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+.note { font-size: .92rem; color: var(--muted); margin-top: 12px; }
+
+/* ---------- 10. 日付で見る(/day) ---------- */
+.daybar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0 4px; }
+.daybar input[type="date"] {
+  font-size: 1rem; padding: 6px 10px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text);
+}
+.daybar button:disabled { opacity: .35; cursor: default; }
+.daygrid { display: grid; grid-template-columns: 200px 1fr; gap: 24px; align-items: start; }
+.gnav { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 2px; margin-top: 12px; }
+.gitem {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%;
+  padding: 7px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text);
+  font-weight: 400; font-size: .9rem; text-align: left;
+}
+.gitem:hover { background: var(--cell0); }
+.gitem.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.gitem .n { font-size: .78rem; opacity: .7; font-weight: 400; font-variant-numeric: tabular-nums; }
+/* 狭い画面ではグループを上に横並びにして、横にスクロールさせる */
+@media (max-width: 720px) {
+  .daygrid { grid-template-columns: 1fr; gap: 0; }
+  .gnav {
+    position: static; flex-direction: row; overflow-x: auto; gap: 6px;
+    margin: 8px -16px 0; padding: 0 16px 6px; scrollbar-width: thin;
+  }
+  .gitem { width: auto; flex: none; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; }
+  .gitem.on { border-color: var(--accent); }
+}
+
+/* ---------- 11. 削除・公開停止の依頼フォーム(/about) ---------- */
+.td { display: grid; gap: 10px; margin: 12px 0; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.td label { display: grid; gap: 4px; font-size: .88rem; color: var(--muted); }
+.td input, .td textarea {
+  font-size: 1rem; padding: 8px 10px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--bg);
+}
+.td button { justify-self: start; }
+.td button:disabled { opacity: .5; }
+.td .note { margin: 0; }
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }   /* ボット対策の見えない欄 */
+
+/* ---------- 12. サイト固有 ---------- */
+/* 一覧の名前の前の「×」・種類の小さい枠(インスタだけ) */
+.co-x { margin: 0 6px 0 -2px; font-size: .8rem; color: var(--muted); }
+.type { font-size: .72rem; padding: 0 6px; border: 1px solid var(--line); border-radius: 4px; color: var(--muted); }
 /* 公式の埋め込みは、暗い背景のポップアップで開く(幅 326〜540px。スマホでは画面いっぱいまで)。
    ‹ › で一覧の前後の投稿へ。閉じるのは ×・背景・Esc */
 .emodal-open { overflow: hidden; }
@@ -350,98 +422,16 @@ main.doc pre code { background: none; padding: 0; overflow-wrap: normal; }
   .emodal-prev { justify-self: end; margin-right: 16px; }
   .emodal-next { justify-self: start; margin-left: 16px; }
 }
-mark { background: var(--mark); color: var(--mark-ink); padding: 0 1px; border-radius: 2px; }
-.status { min-height: 1.7em; margin: 12px 2px; font-size: .9rem; color: var(--muted); }
-.more { display: block; margin: 8px auto 24px; background: transparent; color: var(--accent); border: 1px solid var(--accent); }
-.more[hidden] { display: none; }   /* 上の display: block が hidden 属性に勝ってしまうため */
 
-.site-foot { padding-top: 16px; padding-bottom: 40px; font-size: .78rem; color: var(--muted); border-top: 1px solid var(--line); margin-top: 24px; }
-.site-foot p { margin: 4px 0; }
-.site-foot a { color: inherit; }
-
-/* ---------- 説明ページ(/about・/tech) ---------- */
-main.doc { line-height: 1.8; }
-.doc-lead { font-size: 1.05rem; margin: 0 0 28px; color: var(--text); }
-main.doc h2 { margin-top: 32px; margin-bottom: 12px; font-size: 1.3rem; border-bottom: 2px solid var(--line); padding-bottom: 6px; }
-main.doc h3 { margin-top: 20px; margin-bottom: 8px; font-size: 1.1rem; }
-main.doc h3 + p { margin-top: 0; }
-main.doc p { margin: 8px 0; }
-main.doc ul, main.doc ol { margin: 8px 0; padding-left: 24px; }
-main.doc li { margin: 6px 0; }
-/* アカウント一覧(/links): 名前のリンクと、ユーザー名 */
-main.doc ul.acc { list-style: none; padding-left: 0; columns: 2; column-gap: 20px; }
-main.doc ul.acc li { margin: 0; padding: 6px 0; break-inside: avoid; }   /* 余白は padding で(margin だと、列の先頭の高さがずれる) */
-.acc a { overflow-wrap: anywhere; }
-.acc .at { display: block; color: var(--muted); font-size: .75rem; overflow-wrap: anywhere; line-height: 1.4; }   /* ユーザー名は名前の下の行(狭い画面でも2列にするため) */
-main.doc a { color: var(--accent); }
-.note { font-size: .92rem; color: var(--muted); margin-top: 12px; }
-main.doc strong { color: var(--accent); font-weight: 600; }
-main.doc em { font-style: italic; }
-
-/* ---------- 日付で見る(/day) ---------- */
-main.wide, .site-head.wide, .site-foot.wide { max-width: 1040px; }
-.daybar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0 4px; }
-.daybar input[type="date"] {
-  font-size: 1rem; padding: 6px 10px;
-  border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text);
-}
-.daybar button:disabled { opacity: .35; cursor: default; }
-.daygrid { display: grid; grid-template-columns: 200px 1fr; gap: 24px; align-items: start; }
-.gnav { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 2px; margin-top: 12px; }
-.gitem {
-  display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%;
-  padding: 7px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text);
-  font-weight: 400; font-size: .9rem; text-align: left;
-}
-.gitem:hover { background: var(--cell0); }
-.gitem.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
-.gitem .n { font-size: .78rem; opacity: .7; font-weight: 400; font-variant-numeric: tabular-nums; }
-.results { list-style: none; margin: 0; padding: 0; }
-/* 読み込み中の空の一覧。高さが無いと下の部分が上がってきてページが揺れる */
-.results:empty { min-height: 70vh; }
-/* 次の結果が届くまで前の結果を薄く残す(一覧を空にすると画面が詰まってピクッと動くため) */
-.results.loading { opacity: .45; transition: opacity .15s; }
-.results li {
-  padding: 14px 16px;
-  margin-bottom: 10px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-}
-.results .meta { margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; font-size: .8rem; color: var(--muted); }
-.results .meta time { font-variant-numeric: tabular-nums; }
-.results .meta .who { color: var(--text); font-weight: 600; }
-/* 狭い画面ではグループを上に横並びにして、横にスクロールさせる */
-@media (max-width: 720px) {
-  .daygrid { grid-template-columns: 1fr; gap: 0; }
-  .gnav {
-    position: static; flex-direction: row; overflow-x: auto; gap: 6px;
-    margin: 8px -16px 0; padding: 0 16px 6px; scrollbar-width: thin;
-  }
-  .gitem { width: auto; flex: none; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; }
-  .gitem.on { border-color: var(--accent); }
-}
-
-/* フッターの「このサイトを紹介する」 */
-.site-foot .share { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 10px 0; }
-.site-foot .share .ghost { padding: 3px 10px; font-size: .78rem; }
-
-/* ---------- 削除・公開停止の依頼フォーム(about。アメブロ検索と同じ) ---------- */
-.td { display: grid; gap: 10px; margin: 12px 0; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
-.td label { display: grid; gap: 4px; font-size: .88rem; color: var(--muted); }
-.td input, .td textarea {
-  font: inherit; font-size: 1rem; color: var(--text); padding: 8px 10px;
-  border: 1px solid var(--line); border-radius: 8px; background: var(--bg);
-}
-.td input:focus, .td textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-.td button { justify-self: start; }
-.td button:disabled { opacity: .5; }
-.td .note { margin: 0; }
-.hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
-
-/* 仕組み(tech)の、APIの項目の表 */
+/* 仕組み(/tech)の、APIの項目の表 */
 .spec { border-collapse: collapse; width: 100%; font-size: .85rem; margin: 8px 0; }
 .spec th, .spec td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; line-height: 1.5; }
 .spec th { color: var(--muted); font-weight: 600; }
 .spec code { white-space: nowrap; }
 @media (max-width: 600px) { .spec, .spec tbody, .spec tr, .spec td { display: block; width: 100%; } .spec thead { display: none; } .spec tr { padding: 6px 0; border-bottom: 1px solid var(--line); } .spec td { border: 0; padding: 1px 0; } .spec td:nth-child(3) { color: var(--muted); } }
+
+/* アカウント一覧(/links): 名前のリンクと、ユーザー名 */
+main.doc ul.acc { list-style: none; padding-left: 0; columns: 2; column-gap: 20px; }
+main.doc ul.acc li { margin: 0; padding: 6px 0; break-inside: avoid; }   /* 余白は padding で(margin だと、列の先頭の高さがずれる) */
+.acc a { overflow-wrap: anywhere; }
+.acc .at { display: block; color: var(--muted); font-size: .75rem; overflow-wrap: anywhere; line-height: 1.4; }   /* ユーザー名は名前の下の行(狭い画面でも2列にするため) */
