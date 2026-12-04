@@ -183,13 +183,19 @@ function filters(p) {
   const where = [];
   const args = [];
   const accounts = [...new Set((p.get("a") || "").split(",").map((s) => s.trim()).filter(Boolean))];
-  const toomany = accounts.length > MAX_ACCOUNTS;   // 超えたら黙って切らずに、呼んだ側にエラーを返す
+  // m: 人の番号(アメブロ検索と同じ)。その人の全アカウントを選んだことになる。a と一緒に渡したら、どちらかに当たればよい
+  const members = [...new Set((p.get("m") || "").split(",").map((s) => s.trim()).filter((s) => /^\d+$/.test(s)).map(Number))];
+  const toomany = accounts.length > MAX_ACCOUNTS || members.length > MAX_ACCOUNTS;   // 超えたら黙って切らずに、呼んだ側にエラーを返す
   // 共同投稿は、共同投稿者(post_collab)を選んだときにも出す。
   // D1 は1つのクエリに束縛できる値が100個までなので、アカウントの一覧は JSON 1つにして渡す(json_each で開く)
-  if (accounts.length) {
-    const list = JSON.stringify(accounts);
-    where.push("(account IN (SELECT value FROM json_each(?)) OR id IN (SELECT post_id FROM post_collab WHERE account IN (SELECT value FROM json_each(?))))");
-    args.push(list, list);
+  if (accounts.length || members.length) {
+    const pick = [];
+    const margs = [];
+    if (accounts.length) { pick.push("SELECT value FROM json_each(?)"); margs.push(JSON.stringify(accounts)); }
+    if (members.length) { pick.push("SELECT username FROM account WHERE member_no IN (SELECT value FROM json_each(?))"); margs.push(JSON.stringify(members)); }
+    const sel = pick.join(" UNION ");
+    where.push(`(account IN (${sel}) OR id IN (SELECT post_id FROM post_collab WHERE account IN (${sel})))`);
+    args.push(...margs, ...margs);
   } else if (p.get("act") === "1") {
     // アカウントを選んでいないときだけ、現役グループの人に絞る(選んでいれば、その人たちを出す)
     const act = `SELECT username FROM account WHERE active = 1 AND (${ACTIVE_SECTIONS.map(() => "section LIKE ?").join(" OR ")})`;
@@ -288,7 +294,7 @@ async function handleAccounts(env) {
   const [accounts, latest] = await env.DB.batch([
     env.DB.prepare(
       // error は、画面が「取得不可(個人アカウント)」の人を見分けるのにだけ使う。エラーの中身は返さない
-      "SELECT a.username, a.name, a.section, a.active, " +
+      "SELECT a.username, a.name, a.section, a.active, a.member_no, " +
       "CASE WHEN s.last_error LIKE '%個人アカウント%' THEN '個人アカウント' END AS error, " +
       "(SELECT COUNT(*) FROM post WHERE account = a.username) AS posts, " +
       "(SELECT MIN(ts) FROM post WHERE account = a.username) AS first, " +
@@ -306,7 +312,7 @@ async function handleAccounts(env) {
 async function crawlAccountsDetail(env) {
   const [accounts, latest, srcRows] = await env.DB.batch([
     env.DB.prepare(
-      "SELECT a.username, a.name, a.section, a.active, s.last_error AS error, " +
+      "SELECT a.username, a.name, a.section, a.active, a.member_no, s.last_error AS error, " +
       "(SELECT COUNT(*) FROM post WHERE account = a.username) AS posts, " +
       "(SELECT COUNT(*) FROM post WHERE account = a.username AND id LIKE 'web:%') AS posts_web, " +
       // この人が共同投稿者として載っている投稿(持ち主は別の人)。Instagram のプロフィールの件数には、これも入っている
@@ -537,10 +543,11 @@ async function crawlAccounts(request, env) {
   for (const a of accounts) {
     stmts.push(env.DB
       .prepare(
-        "INSERT INTO account(username, name, section, sort, active, groups) VALUES(?, ?, ?, ?, 1, ?) " +
+        "INSERT INTO account(username, name, section, sort, active, groups, member_no) VALUES(?, ?, ?, ?, 1, ?, ?) " +
         "ON CONFLICT(username) DO UPDATE SET name = excluded.name, section = excluded.section, " +
-        "sort = excluded.sort, active = 1, groups = excluded.groups")
-      .bind(String(a.username), String(a.name), String(a.section), Number(a.sort) || 0, String(a.groups || "")));
+        "sort = excluded.sort, active = 1, groups = excluded.groups, member_no = excluded.member_no")
+      .bind(String(a.username), String(a.name), String(a.section), Number(a.sort) || 0, String(a.groups || ""),
+        Number.isInteger(a.member_no) ? a.member_no : null));
   }
   await env.DB.batch(stmts);
   return json({ ok: true, count: accounts.length });
