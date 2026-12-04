@@ -34,7 +34,7 @@
  * それ以外は静的アセット(public/)へ。
  */
 
-const MAX_ACCOUNTS = 50;    // 1回に絞れるアカウントの数(a=)。超えたら 400 { error: "toomany", max }(アメブロの m= も同じ)
+const MAX_ACCOUNTS = 100;   // 1回に絞れるアカウントの数(a=)。超えたら 400 { error: "toomany", max }(アメブロの m= も同じ)
 const MAX_Q = 100;         // 検索語の長さの上限
 const PAGE = 30;           // 1回に返す投稿数(アメブロ・TikTok と同じ)
 const EXCERPT_LEN = 80;    // 一覧に出す本文の先頭の文字数
