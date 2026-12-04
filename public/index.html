@@ -69,10 +69,15 @@
   <section class="cal" id="cal" aria-label="投稿カレンダー" hidden>
     <div id="years" class="years"></div>
     <div class="cal-head">
-      <button type="button" class="ghost" id="prev" aria-label="前の投稿がある月">‹</button>
+      <span class="side">
+        <button type="button" class="ghost" id="oldest" aria-label="いちばん古い投稿がある月">«</button>
+        <button type="button" class="ghost" id="prev" aria-label="前の投稿がある月">‹</button>
+      </span>
       <strong id="cal-title"></strong>
-      <button type="button" class="ghost" id="next" aria-label="次の投稿がある月">›</button>
-      <button type="button" class="ghost latest" id="latest" aria-label="一番新しい投稿がある月へ">最新</button>
+      <span class="side">
+        <button type="button" class="ghost" id="next" aria-label="次の投稿がある月">›</button>
+        <button type="button" class="ghost" id="latest" aria-label="いちばん新しい投稿がある月">»</button>
+      </span>
     </div>
     <div class="cal-grid" id="cal-grid"></div>
   </section>

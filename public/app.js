@@ -631,6 +631,7 @@
     var cur = curYm();
     $("prev").disabled = stepYm(cur, -1) === null;
     $("next").disabled = stepYm(cur, 1) === null;
+    $("oldest").disabled = stepYm(cur, -1) === null;   // 前の月がなければ、いまが一番古い月
     $("latest").disabled = stepYm(cur, 1) === null;   // 次の月がなければ、いまが一番新しい月
     "日月火水木金土".split("").forEach(function (d) {
       var e = document.createElement("div");
@@ -692,6 +693,14 @@
   }
 
   // 一番新しい投稿がある月へ(今の条件で表示できる月のうち、最後の月)
+  // 一番古い投稿がある月へ(今の条件で表示できる月のうち、最初の月)
+  function jumpOldest() {
+    var list = shownYms();
+    if (!list.length) return;
+    setYm(ym(list[0]));
+    loadCalendar();
+  }
+
   function jumpLatest() {
     var list = shownYms();
     if (!list.length) return;
@@ -748,6 +757,7 @@
   });
   $("prev").addEventListener("click", function () { move(-1); });
   $("next").addEventListener("click", function () { move(1); });
+  $("oldest").addEventListener("click", jumpOldest);
   $("latest").addEventListener("click", jumpLatest);
 
   getJson("/api/accounts")
