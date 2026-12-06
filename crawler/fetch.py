@@ -80,17 +80,66 @@ ACCOUNTS_CSV = (
     "?gid=1522035537&single=true&output=csv"
 )
 
-# 現役グループ(affiliation slug → 見出し。この順が並び順)。
-# karin-archive の Python/generate_sns.py の GROUPS と同じものを保つ(改名・増減時は両方直す)
-GROUPS: dict[str, str] = {
-    "morningmusume":  "モーニング娘。'26",
-    "angerme":        "アンジュルム",
-    "juicejuice":     "Juice=Juice",
-    "tsubakifactory": "つばきファクトリー",
-    "beyooooonds":    "BEYOOOOONDS",
-    "ochanorma":      "OCHA NORMA",
-    "rosychronicle":  "ロージークロニクル",
-}
+# グループ・グループ公式・その他のアカウントは、「グループ用シート」(縦持ち: 番号・名前・かな・サービス・account)から読む。
+# 3サイトで同じシートを使う(docs/shared.md)。load_groups() が、下の3つを返す:
+#   GROUPS            現役グループ(affiliation slug → 見出し。シートの番号の順が並び順)
+#   GROUP_OFFICIAL    グループの公式アカウント(slug → ユーザー名)。各グループの見出しの一番上に、グループの名前で並べる
+#   EXTRA_ACCOUNTS    スプシの判定に乗らないが対象にするアカウント(ユーザー名 → (表示名, 見出し))。一覧の一番下に並べる
+GROUPS_CSV = (
+    "https://docs.google.com/spreadsheets/d/e/"
+    "2PACX-1vS7zVX-GcZhARaYFCFwkoKvtapNqcG3aZ8EwEE87VxPSpMGBRk-Wca3EVkcX9hEh4MX0CVY4G6m68SE/pub"
+    "?gid=1209843928&single=true&output=csv"
+)
+
+
+def load_groups(service: str = "instagram", src: str | None = None):
+    """グループ用シートから (GROUPS, GROUP_OFFICIAL, EXTRA_ACCOUNTS) を作る。service はこのサイトのサービス名の列の値。
+    1つの対象は、番号が同じ行のまとまり。サービスが「グループ」の行があれば現役グループ、なければ、その他のアカウント。
+    サービスが「見出し」の行の account が、一覧の見出しの文字。"""
+    if src is None:
+        with urllib.request.urlopen(GROUPS_CSV, timeout=60) as res:
+            text = res.read().decode("utf-8")
+    else:
+        text = open(src, encoding="utf-8").read()
+    ents: dict[int, dict] = {}
+    for r in list(csv.reader(io.StringIO(text)))[1:]:
+        r = [c.strip() for c in r] + [""] * 5
+        no, name, _kana, svc, acc = r[:5]
+        if not no.isdigit() or not svc:
+            continue
+        e = ents.setdefault(int(no), {"name": name, "slug": "", "head": "", "acc": []})
+        if not e["name"] and name:
+            e["name"] = name
+        if svc == "グループ":
+            e["slug"] = acc
+        elif svc == "見出し":
+            e["head"] = acc
+        elif svc == service and acc:
+            e["acc"].append(acc.strip("/").lstrip("@"))
+    groups, official, extra = {}, {}, {}
+    for no in sorted(ents):
+        e = ents[no]
+        if not e["head"]:
+            raise SystemExit(f"グループ用シート: 番号 {no}({e['name']})に「見出し」の行がありません")
+        if e["slug"]:
+            groups[e["slug"]] = e["head"]
+            if e["acc"]:
+                official[e["slug"]] = e["acc"][0]
+        else:
+            for acc in e["acc"]:
+                extra[acc] = (e["name"], e["head"])
+    return groups, official, extra
+
+
+_groups_cache: dict[str, tuple] = {}
+
+
+def group_sheet(service: str = "instagram"):
+    if service not in _groups_cache:
+        _groups_cache[service] = load_groups(service)
+    return _groups_cache[service]
+
+
 OG_SECTIONS = ["J.P ROOM", "UP-FRONT CREATE", "UP-FRONT PROMOTION", "その他のOG"]
 # J.P ROOM・UP-FRONT CREATE の見出しに並べる人と、その順番(スプシの名前で)。管理人が決めた順で、加入順ではない。
 # スプシの所属と違っても、ここに書いた見出しに入る(飯窪春菜・辻希美・藤本美貴は CREATE に並べる)
@@ -112,17 +161,6 @@ OG_ORDER: dict[str, list[str]] = {
 GROUP_NAMES: dict[int, str] = {
     2: "モーニング娘。", 11: "アンジュルム", 12: "Juice=Juice", 15: "つばきファクトリー",
     16: "BEYOOOOONDS", 17: "OCHA NORMA", 18: "ロージークロニクル",
-}
-
-# グループの公式アカウント(affiliation slug → ユーザー名)。各グループの見出しの一番上に、グループの名前で並べる(モーニング娘。'26 は、年を外して「モーニング娘。」)
-GROUP_OFFICIAL: dict[str, str] = {
-    "morningmusume":  "morningmusume_official",
-    "angerme":        "angerme_official",
-    "juicejuice":     "juice_juice_official",
-    "tsubakifactory": "tsubakifactory_official",
-    "beyooooonds":    "beyooooonds_official",
-    "ochanorma":      "ocha_norma_official",
-    "rosychronicle":  "rosy_chronicle_official",
 }
 
 # スプシに instagram 行があっても対象にしないアカウント: ユーザー名 → 理由。
@@ -163,19 +201,6 @@ PERSONAL_OG_KEEP = {
     "reina_ichioka",                # 一岡伶奈(個人アカウント。TikTok も載せるので入れる。管理人が手で取り込む)
 }
 
-# スプシの判定に乗らないが対象にするアカウント: ユーザー名 → (表示名, 見出し)。一覧の一番下に並ぶ
-EXTRA_ACCOUNTS: dict[str, tuple[str, str]] = {
-    # スプシでは引退(retirement)扱いなどで外れるが、入れておきたいOG
-    "kanon_fukuda": ("福田花音", "その他のOG"),
-    "hp_officialfanclub": ("Hello! Projectオフィシャルファンクラブ", "その他"),
-    "odybooks": ("オデッセー出版", "その他"),
-    "mlinesp.official": ("M-line Specialの楽屋", "その他"),
-    # 現役のグループではなくなった(解散・活動休止の)グループの公式アカウント
-    # 並びは、このとおり(太陽とシスコムーン → カントリー・ガールズ → こぶしファクトリー)
-    "taiyo_and_ciscomoon": ("太陽とシスコムーン", "その他のグループ"),
-    "countrygirls_official": ("カントリー・ガールズ", "その他のグループ"),
-    "kobushifactory_official": ("こぶしファクトリー", "その他のグループ"),
-}
 
 
 def warn(msg: str) -> None:
@@ -221,6 +246,7 @@ def load_targets() -> list[dict]:
         elif platform == "instagram" and id_:
             m["ig"].append(id_.strip("/").lower())
 
+    GROUPS, GROUP_OFFICIAL, EXTRA_ACCOUNTS = group_sheet()
     group_order = list(GROUPS)
     picked = []
     for m in members.values():
@@ -450,7 +476,7 @@ def main() -> int:
     targets = load_targets()
     state = {s["username"]: s for s in crawl("GET", "state")["state"]}
     # 個人アカウントと分かっている OG(現役のグループにいない人)は、PERSONAL_OG_KEEP の人だけ残す
-    current = set(GROUPS.values())
+    current = set(group_sheet()[0].values())
     drop = [t["username"] for t in targets
             if t["section"] not in current and t["username"] not in PERSONAL_OG_KEEP
             and state.get(t["username"], {}).get("last_error") == PERSONAL]

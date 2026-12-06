@@ -5,7 +5,7 @@
     python tools/check_shared.py --tiktok <パス> --ameblo <パス>
 
 食い違いがあれば、どこがどう違うかを出して、終了コード 1 で終わる。何も書き換えない。
-何を同じにするかは docs/shared.md。ネットワークは使わない。
+何を同じにするかは docs/shared.md。グループ用シート(公開CSV)を読むので、ネットワークが要る。
 """
 import argparse
 import importlib.util
@@ -46,7 +46,11 @@ def main():
             if value != base:
                 problems.append(f"{label}: インスタと {who} が違う\n    インスタ: {base}\n    {who}: {value}")
 
-    same("現役グループの見出しと順番(GROUPS)", ig.GROUPS, {"TikTok": tt.GROUPS, "アメブロ(make_links.py)": ml.GROUPS})
+    # グループ・公式アカウント・その他は、3サイトとも「グループ用シート」から読む(同じシートを、各サイトの読み込みで読んで比べる)
+    gi, oi, _ = ig.load_groups("instagram")
+    gt, ot, _ = tt.load_groups("tiktok")
+    ga, _, _ = ml.load_groups("ameblo")
+    same("現役グループの見出しと順番(グループ用シート)", gi, {"TikTok": gt, "アメブロ(make_links.py)": ga})
     same("OG の見出しの順(OG_SECTIONS)", ig.OG_SECTIONS, {"TikTok": tt.OG_SECTIONS, "アメブロ(make_links.py)": ml.OG_SECTIONS})
     same("J.P ROOM・UP-FRONT CREATE の人と順番(OG_ORDER)", ig.OG_ORDER, {
         "TikTok": tt.OG_ORDER,
@@ -56,8 +60,9 @@ def main():
         "TikTok": tt.GROUP_NAMES,
         "アメブロ(GROUPNO の同じ番号)": {k: am.GROUPNO.get(k) for k in ig.GROUP_NAMES},
     })
-    same("グループ公式の対象(GROUP_OFFICIAL のキー)", list(ig.GROUPS), {
-        "インスタの GROUP_OFFICIAL": list(ig.GROUP_OFFICIAL), "TikTok の GROUP_OFFICIAL": list(tt.GROUP_OFFICIAL)})
+    # グループ公式は、現役グループごとに、インスタ・TikTok のアカウントが1つずつ要る
+    same("グループ公式のあるグループ(インスタ)", list(gi), {"シートの instagram 行": list(oi)})
+    same("グループ公式のあるグループ(TikTok)", list(gi), {"シートの tiktok 行": list(ot)})
     # 公式アカウント名そのものは、サービスごとに違うので比べない
 
     if problems:

@@ -39,7 +39,7 @@ Business Discovery(`business_discovery.username(X){...}`)で、ほかの人の�
 ## 対象
 
 - karin-archive の SNS一覧の表で instagram がある人(現役 → J.P ROOM → UP-FRONT CREATE → UP-FRONT PROMOTION → その他のOG)。
-  グループ公式アカウントと `EXTRA_ACCOUNTS` も入る
+  グループ公式アカウントと「その他」のアカウント(グループ用シートから読む)も入る
 - `EXCLUDED` の人は外し、D1 からも消す
 - 個人アカウントの OG は `PERSONAL_OG_KEEP` の人だけ残す。現役メンバーは個人アカウントでも対象
 
