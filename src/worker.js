@@ -960,6 +960,8 @@ async function writeWebPosts(env, user, posts, ig_count, known, source) {
     // 空の本文("")は、開いて確かめて本文がなかったという印。前に違う本文(取り違えなど)が入っていた投稿も、これで空にする。
     // 空にするのは、この印のときだけ。本文が拾えなかった(null)ときは、入っている本文を消さない
     const checkedEmpty = p.caption === "";
+    // soft: ページのデータ(JSON)の本文が空だっただけの印。もう本文が入っている投稿は、空で上書きしない(JSON の読み違いで本文を消さないため)
+    if (checkedEmpty && p.soft && have.has(id) && excerptOf.get(id)) { same++; continue; }
     if (have.has(id)) {
       if (checkedEmpty) {
         // もう確かめ済み(本文が空で、NULL でもない)なら、そのまま
