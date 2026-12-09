@@ -938,9 +938,11 @@ async function writeWebPosts(env, user, posts, ig_count, known, source) {
   const collabs = [];
   const credits = [];
   const ordered = [];   // 手で入れた連名(順番つき): [{ code, list: [名前…] }]
+  const headers = [];   // IG取得(一つ一つ)が読んだ連名の順番: [{ code, list }]。覚えている名前を全部含むときだけ、順番として覚える
   for (const p of posts) {
     if (!p.code) continue;
     if (Array.isArray(p.credits) && p.credits.length) ordered.push({ code: String(p.code), list: p.credits.map(String) });
+    else if (Array.isArray(p.order) && p.order.length > 1) headers.push({ code: String(p.code), list: p.order.map(String) });
     for (const w of [].concat(p.collab || [])) collabs.push({ code: String(p.code), who: String(w) });
     if (p.xo) credits.push({ code: String(p.code), who: String(p.xo), role: "owner" });
     for (const w of Array.isArray(p.xc) ? p.xc : []) credits.push({ code: String(p.code), who: String(w), role: "co" });
@@ -986,7 +988,7 @@ async function writeWebPosts(env, user, posts, ig_count, known, source) {
     else added++;
   }
   let collab = 0;
-  if ((collabs.length || credits.length || ordered.length) && byCode) {
+  if ((collabs.length || credits.length || ordered.length || headers.length) && byCode) {
     const { results: accs } = await env.DB.prepare("SELECT username FROM account").all();
     const names = new Map(accs.map((a) => [a.username.toLowerCase(), a.username]));
     for (const c of collabs) {
@@ -1029,6 +1031,38 @@ async function writeWebPosts(env, user, posts, ig_count, known, source) {
       });
       if (list.length > 1) stmts.push(env.DB.prepare("INSERT INTO post_order(post_id, names) VALUES(?, ?)").bind(postId, list.join(",")));
       collab++;
+    }
+    // IG取得(一つ一つ)が読んだ連名: 名前を足したうえで、覚えている名前を全部含むときだけ、その順を覚える。
+    // 手で入れた順番(post_order)は、上書きしない
+    for (const h of headers) {
+      const postId = byCode.get(h.code);
+      if (!postId) continue;
+      const list = [];
+      for (const raw of h.list) {
+        const n = raw.trim().replace(/^@/, "");
+        const m = names.get(n.toLowerCase());
+        const name = m || n;
+        if (!name || (!m && !IG_NAME.test(name)) || list.some((x) => x.toLowerCase() === name.toLowerCase())) continue;
+        list.push(name);
+      }
+      if (list.length < 2) continue;
+      const row = await env.DB.prepare("SELECT account FROM post WHERE id = ?").bind(postId).first();
+      const acct = (row && row.account) || user;
+      const { results: have } = await env.DB.batch([
+        env.DB.prepare("SELECT account AS n FROM post_collab WHERE post_id = ?").bind(postId),
+        env.DB.prepare("SELECT username AS n FROM post_credit WHERE post_id = ?").bind(postId),
+      ]).then((r) => ({ results: r.flatMap((x) => x.results) }));
+      const inList = new Set(list.map((x) => x.toLowerCase()));
+      const known = [acct, ...have.map((r) => r.n)];
+      list.forEach((name, i) => {
+        const m = names.get(name.toLowerCase());
+        if (m) { if (m.toLowerCase() !== acct.toLowerCase()) stmts.push(env.DB.prepare("INSERT OR IGNORE INTO post_collab(post_id, account) VALUES(?, ?)").bind(postId, m)); }
+        else stmts.push(env.DB.prepare("INSERT OR IGNORE INTO post_credit(post_id, username, role) VALUES(?, ?, ?)").bind(postId, name, i ? "co" : "owner"));
+      });
+      if (known.every((n) => inList.has(String(n).toLowerCase()))) {
+        stmts.push(env.DB.prepare("INSERT OR IGNORE INTO post_order(post_id, names) VALUES(?, ?)").bind(postId, list.join(",")));
+        collab++;
+      }
     }
   }
   // 履歴に1行(何も起きなかった送りは書かない)
