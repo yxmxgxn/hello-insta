@@ -853,6 +853,7 @@ function takenFromCode(code) {
 // 対象アカウントの人なら受け付ける(公式APIで取れる人も、遡りの先回りとして手で入れてよい)。
 // 公式APIで入っている投稿は shortcode で見て飛ばし、手で入れた分はあとで公式APIが追いついたら置き換わる(upsertPost)
 const PASTE_MAX = 100;
+const CHANGED_MAX = 100;  // 本文を書き直した投稿を、結果に付けて返す上限(1回の送りにつき)
 const DRY_MAX = 5000;  // 1回に受け付ける件数(貼り付けページが分けて送る)
 const EXTRA_MAX = 300;  // サイトにあって一覧に無い投稿を、確認用に返す上限
 const MEDIA_TYPE = { 1: "IMAGE", 2: "VIDEO", 8: "CAROUSEL_ALBUM" };
@@ -932,6 +933,7 @@ async function writeWebPosts(env, user, posts, ig_count, known, source) {
   const { official, have, excerptOf, noCaption, byCode } = known;
   const stmts = [];
   let added = 0, updated = 0, skipped = 0, same = 0;
+  const changed = [];
   // 共同投稿: 持ち主(user)の投稿で、個人アカウントの人のプロフィールにも出ていたもの。その人(collab)も共同投稿者として覚える。
   // 公式APIで入っている投稿にも付ける(公式APIの人どうしは API が自動で記録するが、個人アカウントの人は読めないため)
   // posts[].collab は文字列か配列。サイトにいない人は、xo(持ち主)・xc(共同投稿者の配列)で来る(post_credit に覚える)
@@ -986,8 +988,11 @@ async function writeWebPosts(env, user, posts, ig_count, known, source) {
       source: source || null,
     });
     if (!ok) skipped++;
-    else if (have.has(id)) updated++;
-    else added++;
+    else if (have.has(id)) {
+      updated++;
+      // 本文を書き直した投稿の、前と後の先頭(取り込み画面に出す。管理人だけが見る)
+      if (changed.length < CHANGED_MAX) changed.push({ code, before: excerptOf.get(id) || "", after: makeExcerpt(p.caption) });
+    } else added++;
   }
   let collab = 0;
   if ((collabs.length || credits.length || ordered.length || headers.length) && byCode) {
@@ -1078,7 +1083,7 @@ async function writeWebPosts(env, user, posts, ig_count, known, source) {
   }
   if (stmts.length) await env.DB.batch(stmts);
   await setIgCount(env, user, ig_count);
-  return { ok: true, username: user, added, updated, same, skipped, collab };
+  return { ok: true, username: user, added, updated, same, skipped, collab, changed };
 }
 
 /* ============================ Apify(個人アカウントの新着) ============================ */

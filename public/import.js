@@ -787,7 +787,7 @@
       result.textContent = head + "\n" + Object.keys(sending).map(function (n) { return done[n] || rows[n] || "@" + n; }).join("\n");
     }
     for (who in sending) {
-      var sum = { added: 0, updated: 0, same: 0, skipped: 0, collab: 0 };
+      var sum = { added: 0, updated: 0, same: 0, skipped: 0, collab: 0, changed: [] };
       var list = sending[who];
       try {
         for (var i = 0; i < list.length; i += CHUNK) {
@@ -810,9 +810,12 @@
           // 合言葉が違うと、Worker は存在しないふりをして 404 を返す
           if (res.status === 404) throw new Error("合言葉が違います（覚えさせた CRAWL_TOKEN が、サイトのものと合っていません）");
           if (!res.ok) throw new Error(r.message || r.error || "HTTP " + res.status);
+          (r.changed || []).forEach(function (c) { if (sum.changed.length < 200) sum.changed.push(c); });
           sum.added += r.added; sum.updated += r.updated; sum.same += r.same || 0; sum.skipped += r.skipped; sum.collab += r.collab || 0;
         }
-        done[who] = "✓ @" + who + " 新規 " + sum.added + " / 本文を更新 " + sum.updated + " / そのまま " + sum.same + " / 飛ばした " + sum.skipped + (sum.collab ? " / 共同投稿の記録 " + sum.collab : "");
+        done[who] = "✓ @" + who + " 新規 " + sum.added + " / 本文を更新 " + sum.updated + " / そのまま " + sum.same + " / 飛ばした " + sum.skipped + (sum.collab ? " / 共同投稿の記録 " + sum.collab : "") +
+          // 本文を書き直した投稿の、前と後の先頭(見比べるため)
+          sum.changed.map(function (c) { return "\n  ✎ https://www.instagram.com/p/" + c.code + "/\n     前: " + (c.before || "（本文なし）") + "\n     後: " + (c.after || "（本文なし）"); }).join("");
       } catch (e) {
         failed = true;
         done[who] = "✗ @" + who + " 失敗: " + e.message;
