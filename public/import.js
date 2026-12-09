@@ -130,6 +130,7 @@
       var ord = (outer && outer.order) || (old && old.order);
       if (ord && ord.length > 1) it.order = ord;
       // 単体のページ(JSON)で読んだ連名: 全員分そろっているので、サイトに覚えている連名を、これで置き換える(順番つき)
+      if (outer && outer.soft && caption === "") it.soft = true;
       var cr = (outer && outer.credits) || (old && old.credits);
       if (cr && cr.length) { it.credits = cr; delete it.order; delete it.xo; delete it.xc; }
       items.set(code, it);
@@ -192,7 +193,7 @@
         var n = net[code];
         var acct = n.names.filter(function (u) { return ALLOW[u.toLowerCase()]; })[0];
         if (!acct) return;
-        put(code, acct, n.reel ? "reel" : "p", n.caption, n.caption != null, null, { credits: n.names });
+        put(code, acct, n.reel ? "reel" : "p", n.caption, n.caption != null, null, { credits: n.names, soft: n.caption === "" });
         if (n.caption != null) fromNet[code] = true;
       });
       // プロフィールの一覧(投稿タブ・リールタブ)。リンクとサムネイル
