@@ -63,6 +63,7 @@
     }
 
     // outer: サイトにいない人の名前 { owner: 持ち主, co: [共同投稿者…] }。サイトでは連名に出し、Instagram のプロフィールへのリンクにする
+    // outer.order: 開いた投稿のヘッダーの連名を、並んでいる順に(持ち主が先頭)
     function put(code, account, kind, caption, force, collab, outer) {
       if (!code || !account) return;
       account = account.toLowerCase();
@@ -84,6 +85,8 @@
         if (n.toLowerCase() !== account && n.toLowerCase() !== (xo || "").toLowerCase() && xc.indexOf(n) < 0) xc.push(n);
       });
       if (xc.length) it.xc = xc;
+      var ord = (outer && outer.order) || (old && old.order);
+      if (ord && ord.length > 1) it.order = ord;
       items.set(code, it);
     }
 
@@ -148,7 +151,12 @@
           var inCredits = authors.some(function (n) { return n.toLowerCase() === profile.toLowerCase(); });
           // 連名のうち、サイトにいない人(持ち主以外)。名前だけ送る(サイトでは連名に出し、プロフィールへのリンクにする)
           var firstOwner = owner;
-          outer = { co: authors.filter(function (n) { return !ALLOW[n.toLowerCase()] && n.toLowerCase() !== firstOwner.toLowerCase(); }) };
+          var seenName = {};
+          outer = {
+            co: authors.filter(function (n) { return !ALLOW[n.toLowerCase()] && n.toLowerCase() !== firstOwner.toLowerCase(); }),
+            // 連名の順番(ヘッダーに並んでいる順)。重なった名前は1つに
+            order: authors.filter(function (n) { var k = n.toLowerCase(); if (seenName[k]) return false; seenName[k] = 1; return true; }),
+          };
           // 持ち主が対象外の人なら、プロフィールの人の投稿にする。持ち主が対象の人で、連名にプロフィールの人もいるときは、
           // 持ち主の投稿のまま、プロフィールの人を共同投稿者として送る(公式APIで入っている投稿と分けない)
           if (!ALLOW[owner.toLowerCase()]) { outer.owner = owner; owner = profile; }
