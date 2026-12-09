@@ -104,6 +104,36 @@
 
     function text(el) { return el ? (el.innerText || el.textContent || "").trim() : null; }
 
+    // URL 単体で開いた投稿のページ(/p/…/)は、画面の作りがポップアップと違い、本文(h1)も連名(header)も無い。
+    // 代わりに、ページに埋め込まれた投稿のデータ(JSON)に、持ち主・連名(持ち主が先頭)・本文が、書かれたとおり入っている。
+    // 開いている投稿のコードと一致するものだけ読む(読めなければ null で、いつもの読み方に戻る)。1つのコードにつき1回だけ探す
+    var pageCache = {}, pageTried = {};
+    function pageData(code) {
+      if (pageCache[code]) return pageCache[code];
+      if (pageTried[code]) return null;
+      pageTried[code] = 1;
+      var found = null;
+      function walk(o, depth) {
+        if (found || !o || typeof o !== "object" || depth > 40) return;
+        if (o.code === code && o.user && typeof o.user.username === "string") { found = o; return; }
+        for (var k in o) walk(o[k], depth + 1);
+      }
+      var ss = document.querySelectorAll('script[type="application/json"]');
+      for (var i = 0; i < ss.length && !found; i++) {
+        var t = ss[i].textContent || "";
+        if (t.indexOf('"code":"' + code + '"') < 0) continue;
+        try { walk(JSON.parse(t), 0); } catch (e) { /* 読めない script は飛ばす */ }
+      }
+      if (!found) return null;
+      var names = [found.user.username];
+      (Array.isArray(found.coauthor_producers) ? found.coauthor_producers : []).forEach(function (c) {
+        if (c && typeof c.username === "string" && names.indexOf(c.username) < 0) names.push(c.username);
+      });
+      // 本文が無い投稿は caption が null(開いて確かめて本文がなかった印の ""。キー自体が無いときは、分からないので null)
+      var cap = !("caption" in found) ? null : found.caption ? (typeof found.caption.text === "string" ? found.caption.text : null) : "";
+      return (pageCache[code] = { names: names, caption: cap });
+    }
+
     // 一つ一つで、開いている投稿の画面を、いつもの形(article の中に時刻がある)で読めたか。
     // 読めたときだけ、本文がないことを「確かめた」と言える(共同投稿など、作りが違う画面では言えない)
     var openStructured = false, openHasH1 = false;
@@ -129,7 +159,18 @@
       });
       // 投稿を1つ開いた画面(ポップアップか /p/ のページ)。本文は h1 にある
       var here = location.pathname.match(LINK);
-      if (here) {
+      var pj = here ? pageData(here[3]) : null;
+      if (pj) {
+        // 連名は先頭が持ち主。投稿は、連名のうち最初のサイトの人の分にする(持ち主がサイトの人なら、その人)
+        var acct = pj.names.filter(function (n) { return ALLOW[n.toLowerCase()]; })[0];
+        if (acct) {
+          put(here[3], acct, here[2], pj.caption, MODE === "step", null, {
+            owner: ALLOW[pj.names[0].toLowerCase()] ? null : pj.names[0],
+            co: pj.names.slice(1).filter(function (n) { return !ALLOW[n.toLowerCase()]; }),
+            order: pj.names,
+          });
+        }
+      } else if (here) {
         var root = document.querySelector('div[role="dialog"] article') || document.querySelector("main article") || document;
         var h1 = root.querySelector("h1");
         openStructured = root !== document && !!root.querySelector("time");

@@ -57,7 +57,7 @@ Cloudflare の Worker の定時実行が、毎時 GitHub Actions の Fetch を�
 
 そのほか:
 
-- 共同投稿: 持ち主(`username`)も聞き、持ち主が対象アカウントならその人の投稿にする。対象外の人が持ち主なら、前に入れた人のままにして、持ち主の名前は `post_credit`(role=owner)に覚える。連名の対象外の人は IG取得・Apify から `post_credit`(role=co)に入る(公式APIは持ち主しか返さない)。手で入れた連名と、IG取得(一つ一つ)が読んだ連名は、順番つきで `post_order` に持ち、画面はその順で出す(IG取得の分は、覚えている名前を全部含むときだけ。手で入れた順番は上書きしない)
+- 共同投稿: 持ち主(`username`)も聞き、持ち主が対象アカウントならその人の投稿にする。対象外の人が持ち主なら、前に入れた人のままにして、持ち主の名前は `post_credit`(role=owner)に覚える。連名の対象外の人は IG取得・Apify から `post_credit`(role=co)に入る(公式APIは持ち主しか返さない)。手で入れた連名と、IG取得が読んだ連名(ポップアップは header、URL単体のページは埋め込みJSONの user と coauthor_producers)は、順番つきで `post_order` に持ち、画面はその順で出す(IG取得の分は、覚えている名前を全部含むときだけ。手で入れた順番は上書きしない)
 - `media_product_type`(FEED / REELS)も聞いて `post.product_type` に入れる。聞けない項目は警告して外して続ける
 - 返事の後ろに余計な文字が付くことがある(JSONDecodeError: Extra data)。前の部分だけ使う
 - D1 が混んで 500(overloaded)が返ったら、間をあけてやり直す。本文が同じ投稿は索引(`post_fts`)を書き直さない(`cap_hash`)
