@@ -70,12 +70,27 @@
       var meta = el("p", "meta");
       meta.appendChild(el("time", null, r.ts.slice(11, 16)));
       // 共同投稿は、持ち主のあとに共同投稿者を「×」でつなぐ
-      meta.appendChild(el("span", "who", [r.account].concat(r.co ? r.co.split(",") : []).map(function (u) { return names[u] || u; }).join(" × ")));
+      // サイトにいない人は、Instagram のプロフィールへのリンク
+      var credit = window.postNames(r);
+      var who = el("span", "who");
+      credit.forEach(function (c, i) {
+        if (i) who.appendChild(document.createTextNode(" × "));
+        if (c.out) {
+          var a = el("a", null, "@" + c.u);
+          a.href = "https://www.instagram.com/" + encodeURIComponent(c.u) + "/";
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          who.appendChild(a);
+        } else {
+          who.appendChild(document.createTextNode(names[c.u] || c.u));
+        }
+      });
+      meta.appendChild(who);
       if (TYPE[r.media_type]) meta.appendChild(el("span", "type", TYPE[r.media_type]));
       li.appendChild(meta);
       // 本文の抜粋は黒い文字で、リンクにしない。元の投稿へは下の「Instagram で見る ↗」
       li.appendChild(el("p", "text", clean(r.excerpt) || "（本文なし）"));
-      li.appendChild(window.postActions(li, r.permalink, window.postLabel(r.ts, [r.account].concat(r.co ? r.co.split(",") : []), names)));
+      li.appendChild(window.postActions(li, r.permalink, window.postLabel(r.ts, credit.map(function (c) { return c.u; }), names)));
       list.appendChild(li);
     });
     var name = pick ? pick + "・" : "";

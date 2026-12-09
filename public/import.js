@@ -62,7 +62,8 @@
       return alt.trim() || null;
     }
 
-    function put(code, account, kind, caption, force, collab) {
+    // outer: サイトにいない人の名前 { owner: 持ち主, co: [共同投稿者…] }。サイトでは連名に出し、Instagram のプロフィールへのリンクにする
+    function put(code, account, kind, caption, force, collab, outer) {
       if (!code || !account) return;
       account = account.toLowerCase();
       if (!ALLOW[account]) return;
@@ -75,6 +76,14 @@
       // 共同投稿: 開いているプロフィールの人(持ち主とは別の、対象の人)。取り込みページで、共同投稿者として覚える
       var co = collab || (old && old.collab);
       if (co && co.toLowerCase() !== account) it.collab = co;
+      // サイトにいない人の名前は、前に拾った分と合わせる(開く場所が変わっても、拾えた名前を落とさない)
+      var xo = (outer && outer.owner) || (old && old.xo);
+      if (xo && xo.toLowerCase() !== account) it.xo = xo;
+      var xc = ((old && old.xc) || []).slice();
+      ((outer && outer.co) || []).forEach(function (n) {
+        if (n.toLowerCase() !== account && n.toLowerCase() !== (xo || "").toLowerCase() && xc.indexOf(n) < 0) xc.push(n);
+      });
+      if (xc.length) it.xc = xc;
       items.set(code, it);
     }
 
@@ -108,9 +117,12 @@
         if (!m) return;
         var img = a.querySelector("img[alt]");
         var owner = m[1] && grid && !ALLOW[m[1].toLowerCase()] ? profile : m[1] || ownerOf(a) || profile;
+        // 持ち主がサイトにいない人の共同投稿(グリッドのリンクが /持ち主/p/…)。その人の名前も送る
+        var outerOwner = m[1] && grid && !ALLOW[m[1].toLowerCase()] ? m[1] : null;
         // 持ち主が別の対象の人の投稿が、この人のプロフィールに出ている = 共同投稿。この人も共同投稿者として送る
         put(m[3], owner, m[2], captionFromAlt(img && img.getAttribute("alt")), false,
-          grid && profile && owner && owner.toLowerCase() !== profile.toLowerCase() && ALLOW[owner.toLowerCase()] ? profile : null);
+          grid && profile && owner && owner.toLowerCase() !== profile.toLowerCase() && ALLOW[owner.toLowerCase()] ? profile : null,
+          outerOwner ? { owner: outerOwner } : null);
       });
       // 投稿を1つ開いた画面(ポップアップか /p/ のページ)。本文は h1 にある
       var here = location.pathname.match(LINK);
@@ -127,19 +139,23 @@
         // 一つ一つで、プロフィールから開いて進んでいるとき: 共同投稿は、持ち主(最初に出る名前)が別の人のことがある。
         // 持ち主が対象外の人なら、開いているプロフィールの人の投稿として入れる(持ち主を使うと、対象外で捨てられ、本文が入らない)。
         // 持ち主が対象の人でも、連名にプロフィールの人がいれば、その人の投稿にする
-        var collabOf = null;
+        var collabOf = null, outer = null;
         if (MODE === "step" && profile && ALLOW[profile.toLowerCase()] && owner && owner.toLowerCase() !== profile.toLowerCase()) {
           var authors = Array.prototype.map.call(root.querySelectorAll('header a[href^="/"]'), function (x) {
-            return ((x.getAttribute("href") || "").match(/^\/([A-Za-z0-9._]+)\/?$/) || [])[1];
-          });
-          var inCredits = authors.some(function (n) { return n && n.toLowerCase() === profile.toLowerCase(); });
+            var n = ((x.getAttribute("href") || "").match(/^\/([A-Za-z0-9._]+)\/?$/) || [])[1];
+            return n && !NOT_USER.test(n) ? n : null;
+          }).filter(Boolean);
+          var inCredits = authors.some(function (n) { return n.toLowerCase() === profile.toLowerCase(); });
+          // 連名のうち、サイトにいない人(持ち主以外)。名前だけ送る(サイトでは連名に出し、プロフィールへのリンクにする)
+          var firstOwner = owner;
+          outer = { co: authors.filter(function (n) { return !ALLOW[n.toLowerCase()] && n.toLowerCase() !== firstOwner.toLowerCase(); }) };
           // 持ち主が対象外の人なら、プロフィールの人の投稿にする。持ち主が対象の人で、連名にプロフィールの人もいるときは、
           // 持ち主の投稿のまま、プロフィールの人を共同投稿者として送る(公式APIで入っている投稿と分けない)
-          if (!ALLOW[owner.toLowerCase()]) owner = profile;
+          if (!ALLOW[owner.toLowerCase()]) { outer.owner = owner; owner = profile; }
           else if (inCredits) collabOf = profile;
         }
         // h1 があるのに文字が空のとき(記号や「.」で始まる本文など)は、「読めなかった」(null)にする。空の本文("")として送ると、入っている本文を消してしまう
-        put(here[3], owner || profile, here[2], (h1 && text(h1)) || null, MODE === "step", collabOf);
+        put(here[3], owner || profile, here[2], (h1 && text(h1)) || null, MODE === "step", collabOf, outer);
       }
       readCount();
       render();
