@@ -321,20 +321,33 @@
     meta.className = "meta";
     meta.textContent = post.ts;   // 2026-11-18 21:01(アメブロ検索と同じハイフン。秒は持たない)
     li.appendChild(meta);
-    // 共同投稿は、持ち主のあとに共同投稿者を「×」でつなぐ(どの名前も押せる)
-    [post.account].concat(post.co ? post.co.split(",") : []).forEach(function (acc, i) {
+    // 共同投稿は、持ち主のあとに共同投稿者を「×」でつなぐ(どの名前も押せる)。
+    // サイトにいない人は、メニューを出さず、Instagram のプロフィールへのリンクにする
+    var credit = window.postNames(post);
+    credit.forEach(function (c, i) {
       if (i) {
         var x = document.createElement("span");
         x.className = "co-x";
         x.textContent = "×";
         li.appendChild(x);
       }
-      var nm = document.createElement("button");
-      nm.type = "button";
-      nm.className = "name";
-      nm.textContent = names[acc] || acc;
-      nm.setAttribute("aria-haspopup", "menu");
-      nm.onclick = function (e) { e.stopPropagation(); nameMenu(nm, acc); };
+      var nm;
+      if (c.out) {
+        nm = document.createElement("a");
+        nm.className = "name";
+        nm.href = "https://www.instagram.com/" + encodeURIComponent(c.u) + "/";
+        nm.target = "_blank";
+        nm.rel = "noopener noreferrer";
+        nm.textContent = "@" + c.u;
+        nm.title = "Instagram のプロフィールを開く（サイトの対象外の人）";
+      } else {
+        nm = document.createElement("button");
+        nm.type = "button";
+        nm.className = "name";
+        nm.textContent = names[c.u] || c.u;
+        nm.setAttribute("aria-haspopup", "menu");
+        nm.onclick = function (e) { e.stopPropagation(); nameMenu(nm, c.u); };
+      }
       li.appendChild(nm);
     });
     if (TYPE[post.media_type]) {
@@ -350,7 +363,7 @@
     var text = (post.excerpt || "").replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "");
     if (text) highlight(p, text, q); else p.textContent = "（本文なし）";
     li.appendChild(p);
-    li.appendChild(window.postActions(li, post.permalink, window.postLabel(post.ts, [post.account].concat(post.co ? post.co.split(",") : []), names)));
+    li.appendChild(window.postActions(li, post.permalink, window.postLabel(post.ts, credit.map(function (c) { return c.u; }), names)));
     return li;
   }
 

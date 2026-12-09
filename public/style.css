@@ -435,3 +435,4 @@ main.doc ul.acc { list-style: none; padding-left: 0; columns: 2; column-gap: 20p
 main.doc ul.acc li { margin: 0; padding: 6px 0; break-inside: avoid; }   /* 余白は padding で(margin だと、列の先頭の高さがずれる) */
 .acc a { overflow-wrap: anywhere; }
 .acc .at { display: block; color: var(--muted); font-size: .75rem; overflow-wrap: anywhere; line-height: 1.4; }   /* ユーザー名は名前の下の行(狭い画面でも2列にするため) */
+.results .meta .who a { color: inherit; text-decoration: underline dotted; }   /* サイトにいない人は、Instagram のプロフィールへのリンク */

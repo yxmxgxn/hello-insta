@@ -144,6 +144,12 @@ const ACTIVE_SECTIONS = ["モーニング娘。", "アンジュルム", "Juice=J
 
 // 共同投稿の、持ち主以外の対象アカウント(カンマ区切り。無ければ NULL)
 const CO_SQL = "(SELECT group_concat(account) FROM post_collab WHERE post_id = post.id) AS co";
+// サイトにいない人の名前(post_credit)。xo=持ち主(いれば連名の先頭)、xc=共同投稿者(カンマ区切り)
+const XO_SQL = "(SELECT group_concat(username) FROM post_credit WHERE post_id = post.id AND role = 'owner') AS xo";
+const XC_SQL = "(SELECT group_concat(username) FROM post_credit WHERE post_id = post.id AND role = 'co') AS xc";
+const CREDIT_SQL = CO_SQL + ", " + XO_SQL + ", " + XC_SQL;
+// Instagram のユーザー名として読めるものだけ受ける
+const IG_NAME = /^[A-Za-z0-9._]{1,30}$/;
 
 // 検索語のうち、色を付ける・抜粋を合わせる語(「-」の語は除く)。正規化したもの
 function searchTerms(q) {
@@ -231,7 +237,7 @@ async function handlePosts(url, env) {
   // 検索語があるときは本文も読み、抜粋を「当たった箇所の前後」にする(本文そのものは返さない)
   const terms = searchTerms(p.get("q") || "");
   const sql =
-    "SELECT id, account, ts, permalink, media_type, excerpt" + (terms.length ? ", caption" : "") + ", " + CO_SQL + " FROM post" +
+    "SELECT id, account, ts, permalink, media_type, excerpt" + (terms.length ? ", caption" : "") + ", " + CREDIT_SQL + " FROM post" +
     (where.length ? " WHERE " + where.join(" AND ") : "") + (old ? " ORDER BY ts ASC LIMIT ?" : " ORDER BY ts DESC LIMIT ?");
   const { results } = await env.DB.prepare(sql).bind(...args, PAGE).all();
   for (const r of results) {
@@ -240,7 +246,7 @@ async function handlePosts(url, env) {
       if (s) r.excerpt = s;
       delete r.caption;
     }
-    if (!r.co) delete r.co;
+    for (const k of ["co", "xo", "xc"]) if (!r[k]) delete r[k];
   }
   return json({ posts: results, more: results.length === PAGE }, 200, "public, max-age=300");
 }
@@ -282,7 +288,7 @@ async function handleDay(url, env) {
   const d = url.searchParams.get("d") || "";
   if (!DATE_RE.test(d)) return json({ error: "d" }, 400);
   const { results } = await env.DB
-    .prepare("SELECT account, ts, permalink, media_type, excerpt, " + CO_SQL + " FROM post WHERE ts >= ? AND ts < ? ORDER BY ts, id LIMIT ?")
+    .prepare("SELECT account, ts, permalink, media_type, excerpt, " + CREDIT_SQL + " FROM post WHERE ts >= ? AND ts < ? ORDER BY ts, id LIMIT ?")
     .bind(d, d + " 99", DAY_MAX + 1)
     .all();
   const truncated = results.length > DAY_MAX;
@@ -430,6 +436,7 @@ async function crawlRemove(request, env) {
       await env.DB.batch([
         env.DB.prepare("DELETE FROM post_fts WHERE id = ?").bind(official.id),
         env.DB.prepare("DELETE FROM post_collab WHERE post_id = ?").bind(official.id),
+        env.DB.prepare("DELETE FROM post_credit WHERE post_id = ?").bind(official.id),
         env.DB.prepare("DELETE FROM post WHERE id = ?").bind(official.id),
       ]);
       return json({ ok: true, removed: 1, official: true });
@@ -439,6 +446,7 @@ async function crawlRemove(request, env) {
   await env.DB.batch([
     env.DB.prepare("DELETE FROM post_fts WHERE id = ?").bind(id),
     env.DB.prepare("DELETE FROM post_collab WHERE post_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM post_credit WHERE post_id = ?").bind(id),
     env.DB.prepare("DELETE FROM post WHERE id = ?").bind(id),
   ]);
   return json({ ok: true, removed: 1 });
@@ -527,6 +535,7 @@ async function crawlAccounts(request, env) {
   for (const u of (Array.isArray(remove) ? remove : []).map(String).filter((u) => u && !keep.has(u))) {
     stmts.push(env.DB.prepare("DELETE FROM post_fts WHERE id IN (SELECT id FROM post WHERE account = ?)").bind(u));
     stmts.push(env.DB.prepare("DELETE FROM post_collab WHERE account = ?1 OR post_id IN (SELECT id FROM post WHERE account = ?1)").bind(u));
+    stmts.push(env.DB.prepare("DELETE FROM post_credit WHERE post_id IN (SELECT id FROM post WHERE account = ?)").bind(u));
     stmts.push(env.DB.prepare("DELETE FROM post WHERE account = ?").bind(u));
     stmts.push(env.DB.prepare("DELETE FROM fetch_state WHERE username = ?").bind(u));
     stmts.push(env.DB.prepare("DELETE FROM account WHERE username = ?").bind(u));
@@ -682,6 +691,10 @@ async function crawlPosts(request, env) {
     if (p.id && who.toLowerCase() !== String(username).toLowerCase()) {
       stmts.push(env.DB.prepare("INSERT OR IGNORE INTO post_collab(post_id, account) VALUES(?, ?)").bind(String(p.id), username));
     }
+    // 持ち主がサイトにいない人なら、その名前も覚える(連名の先頭に出す。画面では Instagram のプロフィールへのリンク)
+    if (p.id && p.username && !owner && IG_NAME.test(String(p.username)) && String(p.username).toLowerCase() !== String(username).toLowerCase()) {
+      stmts.push(env.DB.prepare("INSERT OR IGNORE INTO post_credit(post_id, username, role) VALUES(?, ?, 'owner')").bind(String(p.id), String(p.username)));
+    }
   }
   if (state) {
     stmts.push(env.DB
@@ -771,6 +784,7 @@ async function crawlGoneDecide(request, env) {
     await env.DB.batch([
       env.DB.prepare("DELETE FROM post_fts WHERE id = ?").bind(String(id)),
       env.DB.prepare("DELETE FROM post_collab WHERE post_id = ?").bind(String(id)),
+      env.DB.prepare("DELETE FROM post_credit WHERE post_id = ?").bind(String(id)),
       env.DB.prepare("DELETE FROM post WHERE id = ?").bind(String(id)),
     ]);
   } else if (action === "keep") {
@@ -888,9 +902,14 @@ async function writeWebPosts(env, user, posts, ig_count, known, source) {
   let added = 0, updated = 0, skipped = 0, same = 0;
   // 共同投稿: 持ち主(user)の投稿で、個人アカウントの人のプロフィールにも出ていたもの。その人(collab)も共同投稿者として覚える。
   // 公式APIで入っている投稿にも付ける(公式APIの人どうしは API が自動で記録するが、個人アカウントの人は読めないため)
+  // posts[].collab は文字列か配列。サイトにいない人は、xo(持ち主)・xc(共同投稿者の配列)で来る(post_credit に覚える)
   const collabs = [];
+  const credits = [];
   for (const p of posts) {
-    if (p.collab && p.code) collabs.push({ code: String(p.code), who: String(p.collab) });
+    if (!p.code) continue;
+    for (const w of [].concat(p.collab || [])) collabs.push({ code: String(p.code), who: String(w) });
+    if (p.xo) credits.push({ code: String(p.code), who: String(p.xo), role: "owner" });
+    for (const w of Array.isArray(p.xc) ? p.xc : []) credits.push({ code: String(p.code), who: String(w), role: "co" });
   }
   for (const p of posts) {
     const code = String(p.code || "");
@@ -933,7 +952,7 @@ async function writeWebPosts(env, user, posts, ig_count, known, source) {
     else added++;
   }
   let collab = 0;
-  if (collabs.length && byCode) {
+  if ((collabs.length || credits.length) && byCode) {
     const { results: accs } = await env.DB.prepare("SELECT username FROM account").all();
     const names = new Map(accs.map((a) => [a.username.toLowerCase(), a.username]));
     for (const c of collabs) {
@@ -941,6 +960,13 @@ async function writeWebPosts(env, user, posts, ig_count, known, source) {
       const who = names.get(c.who.toLowerCase());
       if (!postId || !who || who.toLowerCase() === String(user).toLowerCase()) continue;
       stmts.push(env.DB.prepare("INSERT OR IGNORE INTO post_collab(post_id, account) VALUES(?, ?)").bind(postId, who));
+      collab++;
+    }
+    // サイトにいない人の名前。サイトにいる人は post_collab に入れる(ここには入れない)
+    for (const c of credits) {
+      const postId = byCode.get(c.code);
+      if (!postId || !IG_NAME.test(c.who) || names.has(c.who.toLowerCase())) continue;
+      stmts.push(env.DB.prepare("INSERT OR IGNORE INTO post_credit(post_id, username, role) VALUES(?, ?, ?)").bind(postId, c.who, c.role));
       collab++;
     }
   }
@@ -963,7 +989,7 @@ async function writeWebPosts(env, user, posts, ig_count, known, source) {
 // 本文は Webhook の既定の形({ resource: { defaultDatasetId } })か { datasetId }。
 // 結果は APIFY_TOKEN(Worker のシークレット)で読み、取り込みページと同じ web:<shortcode> で書く。
 // 持ち主が対象アカウントならその人、対象外の人(共同投稿)なら、取りに行ったプロフィールの人の分にする
-const APIFY_FIELDS = "shortCode,caption,timestamp,type,productType,ownerUsername,inputUrl";
+const APIFY_FIELDS = "shortCode,caption,timestamp,type,productType,ownerUsername,inputUrl,coauthorProducers";
 const APIFY_TYPE = { Image: 1, Video: 2, Sidecar: 8 };
 
 const APIFY_STALE_HOURS = 120;  // 最後の受け取りがこれより古ければ、止まっているかもと知らせる(5日)
@@ -1039,11 +1065,25 @@ async function crawlApify(request, env) {
     if (!user || !it.shortCode || !Number.isFinite(t)) { outside++; continue; }
     const pt = String(it.productType || "");
     if (!groups.has(user)) groups.set(user, []);
-    // 共同投稿: 読んでいたプロフィールの人(inputUrl)と持ち主が別の、対象の人どうしなら、プロフィールの人を共同投稿者として覚える
-    // (持ち主が対象外の人のときは、プロフィールの人の投稿として入るので、記録は要らない)
+    // 共同投稿: 読んでいたプロフィールの人(inputUrl)と持ち主が別の、対象の人どうしなら、プロフィールの人を共同投稿者として覚える。
+    // 連名(coauthorProducers)に対象の人がいれば、その人も共同投稿者に。サイトにいない人は、名前だけ post_credit に覚える
+    // (持ち主がサイトにいない人なら、プロフィールの人の投稿として入り、持ち主は xo に入る)
     const reader = target.get(String(profile || "").toLowerCase());
+    const co = new Set();
+    if (reader && reader !== user) co.add(reader);
+    const owner = String(it.ownerUsername || "");
+    const xo = owner && !target.has(owner.toLowerCase()) ? owner : undefined;
+    const xc = [];
+    for (const c of Array.isArray(it.coauthorProducers) ? it.coauthorProducers : []) {
+      const n = String((c && c.username) || "");
+      if (!n || n.toLowerCase() === user.toLowerCase() || n.toLowerCase() === owner.toLowerCase()) continue;
+      const m = target.get(n.toLowerCase());
+      if (m) co.add(m); else xc.push(n);
+    }
     groups.get(user).push({
-      collab: reader && reader !== user ? reader : undefined,
+      collab: [...co],
+      xo,
+      xc,
       code: String(it.shortCode),
       caption: it.caption == null ? null : String(it.caption),
       taken_at: Math.floor(t / 1000),

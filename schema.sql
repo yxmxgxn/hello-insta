@@ -48,6 +48,15 @@ CREATE TABLE IF NOT EXISTS post_collab (
 );
 CREATE INDEX IF NOT EXISTS post_collab_account ON post_collab(account);
 
+-- 共同投稿の、サイトにいない人の名前(ユーザー名だけ)。画面では Instagram のプロフィールへのリンクにして、連名に出す
+-- role: owner=持ち主(サイトにいない人が持ち主のとき) / co=共同投稿者
+CREATE TABLE IF NOT EXISTS post_credit (
+  post_id  TEXT NOT NULL,
+  username TEXT NOT NULL,
+  role     TEXT NOT NULL,
+  PRIMARY KEY (post_id, username)
+);
+
 CREATE VIRTUAL TABLE IF NOT EXISTS post_fts USING fts5(
   id UNINDEXED,
   bigram

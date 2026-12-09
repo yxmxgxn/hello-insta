@@ -240,7 +240,14 @@
   // 投稿の下の操作の行:「▶ ここで見る」(ポップアップで開く)と「Instagram で見る ↗」(元の投稿へ)
   // 「2026/11/26 宮本佳林@ID」(共同投稿は「 × 」でつなぐ)。ポップアップのカードの下に出す
   window.postLabel = function (ts, accounts, names) {
-    return String(ts).slice(0, 10).replace(/-/g, "/") + " " + accounts.map(function (u) { return (names[u] || u) + "@" + u; }).join(" × ");
+    return String(ts).slice(0, 10).replace(/-/g, "/") + " " + accounts.map(function (u) { return (names[u] ? names[u] : "") + "@" + u; }).join(" × ");
+  };
+
+  // 投稿の連名。[{ u: ユーザー名, out: サイトにいない人か }] を、持ち主が先頭の順に返す
+  // (サイトにいない持ち主 → 持ち主 → サイトにいる共同投稿者 → サイトにいない共同投稿者)
+  window.postNames = function (p) {
+    function many(v, out) { return v ? String(v).split(",").map(function (u) { return { u: u, out: out }; }) : []; }
+    return many(p.xo, true).concat([{ u: p.account, out: false }], many(p.co, false), many(p.xc, true));
   };
 
   function actions(li, permalink, label) {
