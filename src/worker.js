@@ -147,7 +147,20 @@ const CO_SQL = "(SELECT group_concat(account) FROM post_collab WHERE post_id = p
 // サイトにいない人の名前(post_credit)。xo=持ち主(いれば連名の先頭)、xc=共同投稿者(カンマ区切り)
 const XO_SQL = "(SELECT group_concat(username) FROM post_credit WHERE post_id = post.id AND role = 'owner') AS xo";
 const XC_SQL = "(SELECT group_concat(username) FROM post_credit WHERE post_id = post.id AND role = 'co') AS xc";
-const CREDIT_SQL = CO_SQL + ", " + XO_SQL + ", " + XC_SQL;
+const CR_SQL = "(SELECT names FROM post_order WHERE post_id = post.id) AS cr";
+const CREDIT_SQL = CO_SQL + ", " + XO_SQL + ", " + XC_SQL + ", " + CR_SQL;
+
+// 連名の順番(cr)がある投稿は、サイトにいない人の名前の頭に「@」を付けて返す(画面がリンクにするため)。co・xo・xc は要らないので外す
+async function markCredits(env, rows) {
+  if (!rows.some((r) => r.cr)) return;
+  const { results } = await env.DB.prepare("SELECT username FROM account").all();
+  const have = new Set(results.map((a) => a.username.toLowerCase()));
+  for (const r of rows) {
+    if (!r.cr) { delete r.cr; continue; }
+    r.cr = r.cr.split(",").map((n) => (have.has(n.toLowerCase()) ? n : "@" + n)).join(",");
+    delete r.co; delete r.xo; delete r.xc;
+  }
+}
 // Instagram のユーザー名として読めるものだけ受ける
 const IG_NAME = /^[A-Za-z0-9._]{1,30}$/;
 
@@ -248,6 +261,7 @@ async function handlePosts(url, env) {
     }
     for (const k of ["co", "xo", "xc"]) if (!r[k]) delete r[k];
   }
+  await markCredits(env, results);
   return json({ posts: results, more: results.length === PAGE }, 200, "public, max-age=300");
 }
 
@@ -292,6 +306,7 @@ async function handleDay(url, env) {
     .bind(d, d + " 99", DAY_MAX + 1)
     .all();
   const truncated = results.length > DAY_MAX;
+  await markCredits(env, results);
   return json({ posts: results.slice(0, DAY_MAX), truncated }, 200, "public, max-age=300");
 }
 
@@ -437,6 +452,7 @@ async function crawlRemove(request, env) {
         env.DB.prepare("DELETE FROM post_fts WHERE id = ?").bind(official.id),
         env.DB.prepare("DELETE FROM post_collab WHERE post_id = ?").bind(official.id),
         env.DB.prepare("DELETE FROM post_credit WHERE post_id = ?").bind(official.id),
+        env.DB.prepare("DELETE FROM post_order WHERE post_id = ?").bind(official.id),
         env.DB.prepare("DELETE FROM post WHERE id = ?").bind(official.id),
       ]);
       return json({ ok: true, removed: 1, official: true });
@@ -447,6 +463,7 @@ async function crawlRemove(request, env) {
     env.DB.prepare("DELETE FROM post_fts WHERE id = ?").bind(id),
     env.DB.prepare("DELETE FROM post_collab WHERE post_id = ?").bind(id),
     env.DB.prepare("DELETE FROM post_credit WHERE post_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM post_order WHERE post_id = ?").bind(id),
     env.DB.prepare("DELETE FROM post WHERE id = ?").bind(id),
   ]);
   return json({ ok: true, removed: 1 });
@@ -536,6 +553,7 @@ async function crawlAccounts(request, env) {
     stmts.push(env.DB.prepare("DELETE FROM post_fts WHERE id IN (SELECT id FROM post WHERE account = ?)").bind(u));
     stmts.push(env.DB.prepare("DELETE FROM post_collab WHERE account = ?1 OR post_id IN (SELECT id FROM post WHERE account = ?1)").bind(u));
     stmts.push(env.DB.prepare("DELETE FROM post_credit WHERE post_id IN (SELECT id FROM post WHERE account = ?)").bind(u));
+    stmts.push(env.DB.prepare("DELETE FROM post_order WHERE post_id IN (SELECT id FROM post WHERE account = ?)").bind(u));
     stmts.push(env.DB.prepare("DELETE FROM post WHERE account = ?").bind(u));
     stmts.push(env.DB.prepare("DELETE FROM fetch_state WHERE username = ?").bind(u));
     stmts.push(env.DB.prepare("DELETE FROM account WHERE username = ?").bind(u));
@@ -785,6 +803,7 @@ async function crawlGoneDecide(request, env) {
       env.DB.prepare("DELETE FROM post_fts WHERE id = ?").bind(String(id)),
       env.DB.prepare("DELETE FROM post_collab WHERE post_id = ?").bind(String(id)),
       env.DB.prepare("DELETE FROM post_credit WHERE post_id = ?").bind(String(id)),
+      env.DB.prepare("DELETE FROM post_order WHERE post_id = ?").bind(String(id)),
       env.DB.prepare("DELETE FROM post WHERE id = ?").bind(String(id)),
     ]);
   } else if (action === "keep") {
@@ -844,9 +863,22 @@ const MEDIA_TYPE = { 1: "IMAGE", 2: "VIDEO", 8: "CAROUSEL_ALBUM" };
 // seen: 同じときに別の人の分として送られた shortcode(他の人が持ち主の共同投稿は、その人の分になるため)。
 // extra はプロフィールを一番下まで見た人(want_extra)だけ。共同投稿で数件まざっただけの人は比べても意味がない
 async function crawlPaste(request, env) {
-  const { username, posts, dry, ig_count, seen, want_extra, manual } = await request.json();
+  const { username: sent, posts, dry, ig_count, seen, want_extra, manual } = await request.json();
+  let username = sent;
   // 書き込みは1回 PASTE_MAX 件まで。数えるだけ(dry)なら1人分をまとめて受ける
   if (!username || !Array.isArray(posts) || posts.length > (dry ? DRY_MAX : PASTE_MAX)) return json({ error: "bad_request" }, 400);
+  // 手で入れた連名(credits)があるときは、入れる先を連名から決める: 投稿がもう入っていればその持ち主の分、
+  // なければ連名のうち最初のサイトの人(持ち主がサイトにいなければ、連名の中のサイトの人の投稿にする)
+  if (manual && !dry && posts.length === 1 && Array.isArray(posts[0].credits) && posts[0].credits.length) {
+    const code = String(posts[0].code || "");
+    const { results: all } = await env.DB.prepare("SELECT username FROM account").all();
+    const byName = new Map(all.map((a) => [a.username.toLowerCase(), a.username]));
+    const has = /^[A-Za-z0-9_-]{5,}$/.test(code)
+      ? await env.DB.prepare("SELECT account FROM post WHERE permalink LIKE ? ORDER BY id LIMIT 1").bind(`%/${code}/%`).first() : null;
+    const first = posts[0].credits.map((n) => byName.get(String(n).trim().replace(/^@/, "").toLowerCase())).find(Boolean);
+    username = (has && has.account) || first;
+    if (!username) return json({ error: "no_member", message: "連名に、サイトに収録している人が1人は要ります" }, 400);
+  }
   const [{ results: acc }] = await env.DB.batch([
     env.DB.prepare(
       "SELECT username FROM account WHERE lower(username) = lower(?)").bind(String(username)),
@@ -905,8 +937,10 @@ async function writeWebPosts(env, user, posts, ig_count, known, source) {
   // posts[].collab は文字列か配列。サイトにいない人は、xo(持ち主)・xc(共同投稿者の配列)で来る(post_credit に覚える)
   const collabs = [];
   const credits = [];
+  const ordered = [];   // 手で入れた連名(順番つき): [{ code, list: [名前…] }]
   for (const p of posts) {
     if (!p.code) continue;
+    if (Array.isArray(p.credits) && p.credits.length) ordered.push({ code: String(p.code), list: p.credits.map(String) });
     for (const w of [].concat(p.collab || [])) collabs.push({ code: String(p.code), who: String(w) });
     if (p.xo) credits.push({ code: String(p.code), who: String(p.xo), role: "owner" });
     for (const w of Array.isArray(p.xc) ? p.xc : []) credits.push({ code: String(p.code), who: String(w), role: "co" });
@@ -952,7 +986,7 @@ async function writeWebPosts(env, user, posts, ig_count, known, source) {
     else added++;
   }
   let collab = 0;
-  if ((collabs.length || credits.length) && byCode) {
+  if ((collabs.length || credits.length || ordered.length) && byCode) {
     const { results: accs } = await env.DB.prepare("SELECT username FROM account").all();
     const names = new Map(accs.map((a) => [a.username.toLowerCase(), a.username]));
     for (const c of collabs) {
@@ -967,6 +1001,33 @@ async function writeWebPosts(env, user, posts, ig_count, known, source) {
       const postId = byCode.get(c.code);
       if (!postId || !IG_NAME.test(c.who) || names.has(c.who.toLowerCase())) continue;
       stmts.push(env.DB.prepare("INSERT OR IGNORE INTO post_credit(post_id, username, role) VALUES(?, ?, ?)").bind(postId, c.who, c.role));
+      collab++;
+    }
+    // 手で入れた連名: 前に覚えた連名を消して、入れ直す(1人目が持ち主。順番も覚える)。
+    // この投稿の持ち主(post.account)は user。ほかのサイトの人は共同投稿者、いない人は名前だけ
+    for (const o of ordered) {
+      const postId = byCode.get(o.code);
+      if (!postId) continue;
+      stmts.push(env.DB.prepare("DELETE FROM post_collab WHERE post_id = ?").bind(postId));
+      stmts.push(env.DB.prepare("DELETE FROM post_credit WHERE post_id = ?").bind(postId));
+      stmts.push(env.DB.prepare("DELETE FROM post_order WHERE post_id = ?").bind(postId));
+      const list = [];
+      // 投稿の持ち主(post.account)は、連名のうち最初のサイトの人(持ち主がサイトにいなければ、サイトの人のうち先頭)。連名を直したときは、これに合わせる
+      const acct = o.list.map((n) => names.get(n.trim().replace(/^@/, "").toLowerCase())).find(Boolean) || user;
+      if (acct !== user) stmts.push(env.DB.prepare("UPDATE post SET account = ? WHERE id = ?").bind(acct, postId));
+      o.list.forEach((raw) => {
+        const n = raw.trim().replace(/^@/, "");
+        const m = names.get(n.toLowerCase());
+        const name = m || n;
+        if (!name || (!m && !IG_NAME.test(name)) || list.some((x) => x.toLowerCase() === name.toLowerCase())) return;
+        if (m) {
+          if (m.toLowerCase() !== acct.toLowerCase()) stmts.push(env.DB.prepare("INSERT OR IGNORE INTO post_collab(post_id, account) VALUES(?, ?)").bind(postId, m));
+        } else {
+          stmts.push(env.DB.prepare("INSERT OR IGNORE INTO post_credit(post_id, username, role) VALUES(?, ?, ?)").bind(postId, name, list.length ? "co" : "owner"));
+        }
+        list.push(name);
+      });
+      if (list.length > 1) stmts.push(env.DB.prepare("INSERT INTO post_order(post_id, names) VALUES(?, ?)").bind(postId, list.join(",")));
       collab++;
     }
   }

@@ -244,8 +244,10 @@
   };
 
   // 投稿の連名。[{ u: ユーザー名, out: サイトにいない人か }] を、持ち主が先頭の順に返す
-  // (サイトにいない持ち主 → 持ち主 → サイトにいる共同投稿者 → サイトにいない共同投稿者)
+  // (手で入れた連名は、入れた順。それ以外は、サイトにいない持ち主 → 持ち主 → サイトにいる共同投稿者 → サイトにいない共同投稿者)
   window.postNames = function (p) {
+    // 手で入れた連名は、順番どおり(サイトにいない人は、頭に「@」が付いて来る)
+    if (p.cr) return String(p.cr).split(",").map(function (n) { return n.charAt(0) === "@" ? { u: n.slice(1), out: true } : { u: n, out: false }; });
     function many(v, out) { return v ? String(v).split(",").map(function (u) { return { u: u, out: out }; }) : []; }
     return many(p.xo, true).concat([{ u: p.account, out: false }], many(p.co, false), many(p.xc, true));
   };

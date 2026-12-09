@@ -57,6 +57,13 @@ CREATE TABLE IF NOT EXISTS post_credit (
   PRIMARY KEY (post_id, username)
 );
 
+-- 連名の順番(手で入れた投稿だけ)。ユーザー名をカンマでつないだもの。1人目が持ち主。
+-- ここがある投稿は、画面の連名をこの順で出す(無い投稿は、持ち主 → 共同投稿者の決まった並び)
+CREATE TABLE IF NOT EXISTS post_order (
+  post_id TEXT PRIMARY KEY,
+  names   TEXT NOT NULL
+);
+
 CREATE VIRTUAL TABLE IF NOT EXISTS post_fts USING fts5(
   id UNINDEXED,
   bigram
