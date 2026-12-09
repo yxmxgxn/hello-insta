@@ -1,5 +1,5 @@
 // 取り込みページ(自分用、/import)。合言葉(CRAWL_TOKEN)は欄に入れるか /import?t= で開いて、このブラウザに覚えさせる(Git には置かない)。
-// ブックマークレット(grab)は instagram.com の上で動き、画面に出ている投稿を拾うだけ。Instagram へ自分から問い合わせない。
+// ブックマークレット(grab)は instagram.com の上で動き、画面に出ている投稿と、ページが読み込んだデータ(JSON)を見て拾うだけ。Instagram へ自分から問い合わせない。
 // 「送る」でこのページを開いて postMessage で受け取る。渡らないときのためにコピーもしておき、欄に貼っても入れられる。
 (function () {
   "use strict";
@@ -29,6 +29,48 @@
 
     // shortcode → { code, account, kind, caption }
     var items = new Map();
+    // ページが読み込んだ一覧のデータ(JSON)を、見るだけで覚える。自分からは何も読み込まない。
+    // スクロールで Instagram が読み込むデータに、投稿ごとの持ち主・連名(順番つき)・本文が入っている。
+    // 押した前に読み込まれた分(ページの埋め込みデータにないもの)は見えないので、そのときは画面の一覧からの読み方になる
+    // shortcode → { names: [持ち主, 連名…], caption, reel }
+    var hook = W.__helloInstaNet = W.__helloInstaNet || { net: {}, eat: null, wrapped: false };
+    var net = hook.net;
+    function eatJson(text) {
+      if (!text || text.indexOf('"coauthor_producers"') < 0) return;
+      var data;
+      try { data = JSON.parse(text); } catch (e) { return; }
+      (function walk(o, d) {
+        if (!o || typeof o !== "object" || d > 40) return;
+        if (typeof o.code === "string" && o.user && typeof o.user.username === "string" && Array.isArray(o.coauthor_producers)) {
+          var names = [o.user.username];
+          o.coauthor_producers.forEach(function (c) { if (c && typeof c.username === "string" && names.indexOf(c.username) < 0) names.push(c.username); });
+          net[o.code] = { names: names, caption: !("caption" in o) ? null : o.caption ? (typeof o.caption.text === "string" ? o.caption.text : null) : "", reel: o.product_type === "clips" };
+        }
+        for (var k in o) walk(o[k], d + 1);
+      })(data, 0);
+    }
+    hook.eat = eatJson;
+    if (!hook.wrapped) {
+      hook.wrapped = true;
+      var oldFetch = W.fetch;
+      if (oldFetch) {
+        W.fetch = function () {
+          var pr = oldFetch.apply(this, arguments);
+          pr.then(function (r) { try { r.clone().text().then(function (t) { if (hook.eat) hook.eat(t); }); } catch (e) { return; } }, function () { return; });
+          return pr;
+        };
+      }
+      var oldSend = W.XMLHttpRequest && W.XMLHttpRequest.prototype.send;
+      if (oldSend) {
+        W.XMLHttpRequest.prototype.send = function () {
+          this.addEventListener("load", function () { try { if (hook.eat) hook.eat(this.responseText); } catch (e) { return; } });
+          return oldSend.apply(this, arguments);
+        };
+      }
+    }
+    [].forEach.call(document.querySelectorAll('script[type="application/json"]'), function (sc) { eatJson(sc.textContent); });
+    // 一覧のデータで、持ち主・連名・本文が分かった投稿(本文まで分かったものは、画面からの読み方は使わない)
+    var fromNet = {};
     // /p/CODE/ /reel/CODE/ のほか、/ユーザー名/p/CODE/ の形もある
     var LINK = /^\/(?:([A-Za-z0-9._]+)\/)?(p|reel)\/([A-Za-z0-9_-]{5,})/;
     var NOT_USER = /^(p|reel|reels|explore|stories|direct|accounts|tv)$/;
@@ -145,13 +187,21 @@
       var first = location.pathname.split("/").filter(Boolean)[0];
       if (!first) profile = null;
       else if (!NOT_USER.test(first)) profile = first;
+      // 一覧のデータ(JSON)で分かっている投稿: 連名のうち最初のサイトの人の分として、連名(順番つき)と本文を送る
+      Object.keys(net).forEach(function (code) {
+        var n = net[code];
+        var acct = n.names.filter(function (u) { return ALLOW[u.toLowerCase()]; })[0];
+        if (!acct) return;
+        put(code, acct, n.reel ? "reel" : "p", n.caption, n.caption != null, null, { credits: n.names });
+        if (n.caption != null) fromNet[code] = true;
+      });
       // プロフィールの一覧(投稿タブ・リールタブ)。リンクとサムネイル
       // 投稿タブ・リールタブなら、持ち主が対象外の人の共同投稿(リンクが /持ち主/p/…)は、開いている人の投稿として拾う
       // (その人も連名で出ている投稿なので、サイトに無いと困る)。タグ付け・リポストのタブは他の人の投稿なのでしない
       var grid = profile && ALLOW[profile.toLowerCase()] && /^\/[^/]+(\/reels)?\/?$/.test(location.pathname);
       Array.prototype.slice.call(MODE === "step" ? [] : document.querySelectorAll('a[href*="/p/"], a[href*="/reel/"]')).forEach(function (a) {
         var m = (a.getAttribute("href") || "").match(LINK);
-        if (!m) return;
+        if (!m || fromNet[m[3]]) return;
         var img = a.querySelector("img[alt]");
         var owner = m[1] && grid && !ALLOW[m[1].toLowerCase()] ? profile : m[1] || ownerOf(a) || profile;
         // 持ち主がサイトにいない人の共同投稿(グリッドのリンクが /持ち主/p/…)。その人の名前も送る
@@ -170,7 +220,7 @@
         if (acct) {
           put(here[3], acct, here[2], pj.caption, MODE === "step", null, { credits: pj.names });
         }
-      } else if (here) {
+      } else if (here && !fromNet[here[3]]) {
         var root = document.querySelector('div[role="dialog"] article') || document.querySelector("main article") || document;
         var h1 = root.querySelector("h1");
         openStructured = root !== document && !!root.querySelector("time");
