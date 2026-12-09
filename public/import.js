@@ -143,7 +143,8 @@
         // 持ち主が対象外の人なら、開いているプロフィールの人の投稿として入れる(持ち主を使うと、対象外で捨てられ、本文が入らない)。
         // 持ち主が対象の人でも、連名にプロフィールの人がいれば、その人の投稿にする
         var collabOf = null, outer = null;
-        if (MODE === "step" && profile && ALLOW[profile.toLowerCase()] && owner && owner.toLowerCase() !== profile.toLowerCase()) {
+        // (持ち主が開いている人のときも読む: 持ち主がサイトの人で、相手がサイトにいない人の共同投稿を拾うため)
+        if (MODE === "step" && profile && ALLOW[profile.toLowerCase()] && owner) {
           var authors = Array.prototype.map.call(root.querySelectorAll('header a[href^="/"]'), function (x) {
             var n = ((x.getAttribute("href") || "").match(/^\/([A-Za-z0-9._]+)\/?$/) || [])[1];
             return n && !NOT_USER.test(n) ? n : null;
@@ -160,7 +161,7 @@
           // 持ち主が対象外の人なら、プロフィールの人の投稿にする。持ち主が対象の人で、連名にプロフィールの人もいるときは、
           // 持ち主の投稿のまま、プロフィールの人を共同投稿者として送る(公式APIで入っている投稿と分けない)
           if (!ALLOW[owner.toLowerCase()]) { outer.owner = owner; owner = profile; }
-          else if (inCredits) collabOf = profile;
+          else if (inCredits && owner.toLowerCase() !== profile.toLowerCase()) collabOf = profile;
         }
         // h1 があるのに文字が空のとき(記号や「.」で始まる本文など)は、「読めなかった」(null)にする。空の本文("")として送ると、入っている本文を消してしまう
         put(here[3], owner || profile, here[2], (h1 && text(h1)) || null, MODE === "step", collabOf, outer);
