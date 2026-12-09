@@ -916,29 +916,69 @@
 
   // ---------- 本文を手で入れる(共同投稿など、IG取得で本文が読めない投稿) ----------
   // 人を選び、投稿のURLと、Instagram の画面で選んでコピーした本文を貼って、登録する。本文は、貼ったとおり(書き換えない)
-  function fillManualAccounts(accounts) {
-    var sel = document.getElementById("mAcct");
-    var keep = sel.value;
-    sel.textContent = "";
-    // 共同投稿の相手(なしが先頭)
-    var csel = document.getElementById("mCollab"), ckeep = csel.value;
-    csel.textContent = "";
+  // 連名の欄: 1行 = 1人。選ぶ(サイトの人)か、右の欄にユーザー名を書く(書いたほうを使う)。上から順に連名の順
+  var manualAccounts = [];
+  function creditRow(pre) {
+    var row = document.createElement("div");
+    row.className = "crow";
+    var no = document.createElement("span");
+    var sel = document.createElement("select");
     var none = document.createElement("option");
     none.value = "";
-    none.textContent = "（なし）";
-    csel.appendChild(none);
+    none.textContent = "（選ばない）";
+    sel.appendChild(none);
     // 個人アカウントの人を先に
-    var act = accounts.filter(function (a) { return a.active; });
+    var act = manualAccounts.filter(function (a) { return a.active; });
     act.sort(function (a, b) { return (/個人アカウント/.test(b.error || "") ? 1 : 0) - (/個人アカウント/.test(a.error || "") ? 1 : 0); });
     act.forEach(function (a) {
       var o = document.createElement("option");
       o.value = a.username;
       o.textContent = a.name + "（@" + a.username + "）";
       sel.appendChild(o);
-      csel.appendChild(o.cloneNode(true));
     });
-    if (keep) sel.value = keep;
-    if (ckeep) csel.value = ckeep;
+    var free = document.createElement("input");
+    free.type = "text";
+    free.placeholder = "サイトにいない人のユーザー名";
+    free.autocomplete = "off";
+    var del = document.createElement("button");
+    del.type = "button";
+    del.textContent = "×";
+    del.title = "この行を消す";
+    del.onclick = function () { row.remove(); renumber(); };
+    row.appendChild(no); row.appendChild(sel); row.appendChild(free); row.appendChild(del);
+    if (pre) sel.value = pre;
+    return row;
+  }
+  function renumber() {
+    Array.prototype.forEach.call(document.querySelectorAll("#mRows .crow"), function (r, i) { r.firstChild.textContent = String(i + 1); });
+  }
+  function fillManualAccounts(accounts) {
+    manualAccounts = accounts;
+    var box = document.getElementById("mRows");
+    // 読み直しのとき、入れかけの行は残し、選択肢だけ作り直す
+    var keep = Array.prototype.map.call(box.querySelectorAll(".crow"), function (r) { return [r.children[1].value, r.children[2].value]; });
+    if (!keep.length) keep = [["", ""], ["", ""]];
+    box.textContent = "";
+    keep.forEach(function (k) {
+      var row = creditRow(k[0]);
+      row.children[2].value = k[1];
+      box.appendChild(row);
+    });
+    renumber();
+  }
+  document.getElementById("mAdd").addEventListener("click", function () {
+    document.getElementById("mRows").appendChild(creditRow(""));
+    renumber();
+  });
+  // 連名の名前を、上から順に集める(自由記入があればそちら。@ やプロフィールのURLでもよい)
+  function readCredits() {
+    var out = [];
+    Array.prototype.forEach.call(document.querySelectorAll("#mRows .crow"), function (r) {
+      var f = r.children[2].value.trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/[/?#].*$/, "").replace(/^@/, "");
+      var n = f || r.children[1].value;
+      if (n) out.push(n);
+    });
+    return out;
   }
   document.getElementById("manual").addEventListener("submit", function (e) {
     e.preventDefault();
@@ -950,14 +990,17 @@
     if (!token) { msg.textContent = "下の「合言葉」を開いて CRAWL_TOKEN を入れ、覚えさせてください"; return; }
     if (!m) { msg.textContent = "投稿のURLが読めません（https://www.instagram.com/p/…/ の形）"; return; }
     if (!none && !cap.trim()) { msg.textContent = "本文を貼るか、「本文がない投稿」にチェックを入れてください"; return; }
-    var who = document.getElementById("mAcct").value;
+    var credits = readCredits();
+    if (!credits.length) { msg.textContent = "連名に、1人は入れてください"; return; }
+    var bad = credits.filter(function (n) { return !/^[A-Za-z0-9._]{1,30}$/.test(n); });
+    if (bad.length) { msg.textContent = "ユーザー名が読めません: " + bad.join(", "); return; }
     btn.disabled = true;
     msg.textContent = "登録中…";
     // 本文がない投稿は、確かめ済みの印(空の本文)を送る
     fetch("/api/crawl/paste", {
       method: "POST",
       headers: { "content-type": "application/json", authorization: "Bearer " + token },
-      body: JSON.stringify({ username: who, manual: true, posts: [{ code: m[1], caption: none ? "" : cap, collab: document.getElementById("mCollab").value || undefined }] }),
+      body: JSON.stringify({ username: credits[0], manual: true, posts: [{ code: m[1], caption: none ? "" : cap, credits: credits }] }),
     }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, status: r.status, d: d }; }); })
       .then(function (x) {
         if (x.status === 404) throw new Error("合言葉が違います");
@@ -966,6 +1009,7 @@
         msg.textContent = d.skipped ? "飛ばしました（公式APIで入っている投稿か、日時が読めない投稿です）"
           : d.same ? "もう同じ本文が入っています"
           : d.added ? "新しく登録しました" : "本文を更新しました";
+        if (!d.skipped && d.collab) msg.textContent += "（連名も記録しました）";
         if (!d.skipped) { document.getElementById("mUrl").value = ""; document.getElementById("mCap").value = ""; document.getElementById("mNone").checked = false; }
         loadTargets();
         loadHistory();

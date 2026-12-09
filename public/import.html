@@ -58,6 +58,10 @@
   .import .nocapl-btn { padding: 0; border: 0; background: none; font: inherit; font-size: .74rem; color: inherit; text-decoration: underline dotted; cursor: pointer; }
   .import #manual { display: grid; gap: 8px; max-width: 560px; }
   .import #manual label { display: grid; gap: 2px; font-size: .85rem; color: var(--muted); }
+  .import #manual fieldset { border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin: 0; display: grid; gap: 6px; }
+  .import #manual legend { font-size: .85rem; color: var(--muted); padding: 0 4px; }
+  .import #manual .crow { display: grid; grid-template-columns: 1.6em 1fr 1fr 2em; gap: 6px; align-items: center; }
+  .import #manual .crow button { padding: 2px 6px; }
   .import #manual label.inline { display: flex; gap: 6px; align-items: center; }
   .import #manual input[type=text], .import #manual input:not([type]), .import #manual select, .import #manual textarea { font: inherit; font-size: .95rem; color: var(--text); padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); width: 100%; }
   .import #gone td:first-child { max-width: none; width: 100%; white-space: normal; overflow: visible; }
@@ -142,10 +146,11 @@
   <details class="box" id="manualBox">
     <summary><h2 class="sub">本文を手で入れる <small>共同投稿など</small></h2></summary>
     <form id="manual" autocomplete="off">
-      <label>入れる人
-        <select id="mAcct"></select></label>
-      <label>共同投稿の相手（対象の人だけ。なければ空）
-        <select id="mCollab"></select></label>
+      <fieldset id="mCredits">
+        <legend>連名（上から順。1人目が持ち主。サイトにいない人は、右の欄にユーザー名を書く）</legend>
+        <div id="mRows"></div>
+        <button type="button" id="mAdd">＋ 連名を足す</button>
+      </fieldset>
       <label>投稿のURL
         <input id="mUrl" placeholder="https://www.instagram.com/p/…/" autocomplete="off"></label>
       <label>本文（Instagram の画面で選んでコピー → 貼る。書かれたとおりに）
