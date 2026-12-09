@@ -1029,8 +1029,10 @@ async function writeWebPosts(env, user, posts, ig_count, known, source) {
         }
         list.push(name);
       });
-      if (list.length > 1) stmts.push(env.DB.prepare("INSERT INTO post_order(post_id, names) VALUES(?, ?)").bind(postId, list.join(",")));
-      collab++;
+      if (list.length > 1) {
+        stmts.push(env.DB.prepare("INSERT INTO post_order(post_id, names) VALUES(?, ?)").bind(postId, list.join(",")));
+        collab++;
+      }
     }
     // IG取得(一つ一つ)が読んだ連名: 名前を足したうえで、覚えている名前を全部含むときだけ、その順を覚える。
     // 手で入れた順番(post_order)は、上書きしない

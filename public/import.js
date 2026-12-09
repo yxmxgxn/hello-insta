@@ -87,6 +87,9 @@
       if (xc.length) it.xc = xc;
       var ord = (outer && outer.order) || (old && old.order);
       if (ord && ord.length > 1) it.order = ord;
+      // 単体のページ(JSON)で読んだ連名: 全員分そろっているので、サイトに覚えている連名を、これで置き換える(順番つき)
+      var cr = (outer && outer.credits) || (old && old.credits);
+      if (cr && cr.length) { it.credits = cr; delete it.order; delete it.xo; delete it.xc; }
       items.set(code, it);
     }
 
@@ -124,9 +127,10 @@
         if (t.indexOf('"code":"' + code + '"') < 0) continue;
         try { walk(JSON.parse(t), 0); } catch (e) { /* 読めない script は飛ばす */ }
       }
-      if (!found) return null;
+      // 連名のキー(coauthor_producers)が無いデータは、連名が分からないので使わない(いつもの読み方に戻る)
+      if (!found || !Array.isArray(found.coauthor_producers)) return null;
       var names = [found.user.username];
-      (Array.isArray(found.coauthor_producers) ? found.coauthor_producers : []).forEach(function (c) {
+      found.coauthor_producers.forEach(function (c) {
         if (c && typeof c.username === "string" && names.indexOf(c.username) < 0) names.push(c.username);
       });
       // 本文が無い投稿は caption が null(開いて確かめて本文がなかった印の ""。キー自体が無いときは、分からないので null)
@@ -164,11 +168,7 @@
         // 連名は先頭が持ち主。投稿は、連名のうち最初のサイトの人の分にする(持ち主がサイトの人なら、その人)
         var acct = pj.names.filter(function (n) { return ALLOW[n.toLowerCase()]; })[0];
         if (acct) {
-          put(here[3], acct, here[2], pj.caption, MODE === "step", null, {
-            owner: ALLOW[pj.names[0].toLowerCase()] ? null : pj.names[0],
-            co: pj.names.slice(1).filter(function (n) { return !ALLOW[n.toLowerCase()]; }),
-            order: pj.names,
-          });
+          put(here[3], acct, here[2], pj.caption, MODE === "step", null, { credits: pj.names });
         }
       } else if (here) {
         var root = document.querySelector('div[role="dialog"] article') || document.querySelector("main article") || document;
