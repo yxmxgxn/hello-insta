@@ -29,6 +29,8 @@ MAX_CALLS に抑え、遡りきれなかった分は D1 の fetch_state に残�
   ROUND_CALLS      1回の実行で周回に使う上限(既定 10)。Meta の回数制限の使用率が 50% を超えたら、上限前でも周回をやめる
   ROUND_EVERY_DAYS 1人を周回し直す間隔(日。既定 7)
   ROUND_STOP_PCT   周回をやめる使用率(%。既定 50)
+  ONLY_USERS       カンマ区切りのユーザー名。入れると、その人たちだけを処理する(redo.yml 用。ほかの人は新着も遡りも周回も見ない)
+  REDO_USERS       カンマ区切りのユーザー名。その人たちの遡りを、最新ページから最初からやり直す(取り込み済みの投稿は消さない)
   PRIORITY_OFF     1 にすると、宮本さんの新着を「常に最新」にせず、他の人と同じ扱いにする(遡りと本文の保存を急ぐあいだだけ)
 """
 
@@ -494,6 +496,11 @@ def main() -> int:
             and state.get(t["username"], {}).get("last_error") == PERSONAL]
     targets = [t for t in targets if t["username"] not in drop]
     crawl("POST", "accounts", {"accounts": targets, "remove": list(EXCLUDED), "drop": drop})
+    # 一時的な作業用: ONLY_USERS の人だけに絞る(上の accounts の登録は全員分のまま)。REDO_USERS の人は遡りを最初からやり直す
+    only = {u.strip().lower() for u in (os.environ.get("ONLY_USERS") or "").split(",") if u.strip()}
+    if only:
+        targets = [t for t in targets if t["username"].lower() in only]
+        print(f"ONLY_USERS: {', '.join(t['username'] for t in targets) or '(該当なし)'}")
     # 以前の判定(paging.next の有無や、件数が1ページに満たないこと)で途中なのに「遡り完了」にされた人を立て直す。
     # 完了なのにカーソルが残っている人は、まだ続きがあるかもしれないので遡りを再開する
     # (本当に終わっていた人は、次の1ページが空で返ってカーソルごと消え、正しく完了に戻る)
@@ -509,6 +516,11 @@ def main() -> int:
             st.update(done=0, after=None)
             restart.add(user)
 
+    for t in targets:
+        if t["username"].lower() in {u.strip().lower() for u in (os.environ.get("REDO_USERS") or "").split(",")}:
+            state.setdefault(t["username"], {"username": t["username"]}).update(done=0, after=None)
+            restart.add(t["username"])
+            print(f"遡りを最初からやり直す: {t['username']}")
     # 新着は、1人ずつ決めた「自分の時刻」(間隔の中に均等に散らしたもの)を過ぎて、まだその回の分を見ていない人だけ見る。
     # 回数制限や起動の抜けで見そびれても、次の回で拾う(見ていない時間が長い人から)。
     # 個人アカウントの人もここでだけ試す(プロに切り替えたら拾うため)。それ以外の回数は遡りと周回に回す
