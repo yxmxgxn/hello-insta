@@ -21,6 +21,8 @@ concurrency:
 
 jobs:
   fetch:
+    # Variables の FETCH_PAUSE を 1 にすると、この実行は何もせずに終わる(redo.yml が回数制限を使い切るあいだ、重ならないように)
+    if: ${{ vars.FETCH_PAUSE != '1' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
