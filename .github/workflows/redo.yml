@@ -8,7 +8,7 @@ on:
     inputs:
       users:
         description: ユーザー名(カンマ区切り)
-        default: "maria_makino.official,miyaaa0825,koharu_kusumi.official,risa_risa_risadayo"
+        default: "maria_makino.official,miyaaa0825,koharu_kusumi.official,risa_risa_risadayo,i_am_takahashi"
       max_calls:
         description: Graph API の呼び出し上限
         default: "150"
