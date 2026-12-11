@@ -1,0 +1,39 @@
+name: Redo backfill
+
+# 一時的な作業用(手動で起動する)。指定した人だけ、遡りを最新ページから最初からやり直す。
+# 取り込み済みの投稿は消さず、同じ投稿は上書きされるだけ。ほかの人の新着・遡り・周回は見ない。
+# 途中で止まっても、通常の Fetch が続きから遡りを続ける。
+on:
+  workflow_dispatch:
+    inputs:
+      users:
+        description: ユーザー名(カンマ区切り)
+        default: "maria_makino.official,miyaaa0825,koharu_kusumi.official,risa_risa_risadayo"
+      max_calls:
+        description: Graph API の呼び出し上限
+        default: "150"
+
+concurrency:
+  group: fetch
+  cancel-in-progress: false
+
+jobs:
+  redo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Redo
+        env:
+          CRAWL_API: ${{ vars.CRAWL_API }}
+          CRAWL_TOKEN: ${{ secrets.CRAWL_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          MAX_CALLS: ${{ inputs.max_calls }}
+          ONLY_USERS: ${{ inputs.users }}
+          REDO_USERS: ${{ inputs.users }}
+          PRIORITY_OFF: "1"
+        run: python crawler/fetch.py
