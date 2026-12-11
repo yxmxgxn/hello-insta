@@ -369,7 +369,7 @@ usage_pct = 0
 usage_detail: dict[str, float] = {}
 # 周回をやめる使用率。回数制限の余裕を見て、Variables の ROUND_STOP_PCT で変えられる(既定 50)
 ROUND_STOP_PCT = int(os.environ.get("ROUND_STOP_PCT") or 50)
-BACKFILL_STOP_PCT = 70
+BACKFILL_STOP_PCT = int(os.environ.get("BACKFILL_STOP_PCT") or 70)
 
 
 def note_usage(headers) -> None:
