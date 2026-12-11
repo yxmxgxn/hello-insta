@@ -536,7 +536,10 @@ async function crawlState(env) {
   const { results } = await env.DB
     .prepare(
       // 件数は数えない(全投稿を数えるので重く、直後の書き込みで D1 が overloaded になることがあった。fetch.py も使っていない)
-      "SELECT s.username, s.after, s.done, s.last_error, s.latest_at, s.round_after, s.round_start, s.round_at FROM fetch_state s")
+      "SELECT s.username, s.after, s.done, s.last_error, s.latest_at, s.round_after, s.round_start, s.round_at, " +
+      // 本文がまだ入っていない公式APIの投稿の数(部分索引 post_nocaption で数える。web: は周回では入らないので数えない)。fetch.py が周回の順に使う
+      "(SELECT COUNT(*) FROM post WHERE account = s.username AND caption IS NULL AND id NOT LIKE 'web:%') AS nocap " +
+      "FROM fetch_state s")
     .all();
   return json({ state: results });
 }

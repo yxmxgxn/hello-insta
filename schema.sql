@@ -64,6 +64,9 @@ CREATE TABLE IF NOT EXISTS post_order (
   names   TEXT NOT NULL
 );
 
+-- 本文(caption)がまだ入っていない投稿。公式APIの周回で、本文を入れるのを急ぐ人を数えるのに使う(部分索引なので軽い)
+CREATE INDEX IF NOT EXISTS post_nocaption ON post(account) WHERE caption IS NULL;
+
 CREATE VIRTUAL TABLE IF NOT EXISTS post_fts USING fts5(
   id UNINDEXED,
   bigram
