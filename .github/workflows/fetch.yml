@@ -39,4 +39,6 @@ jobs:
           LATEST_EVERY_HOURS: ${{ vars.LATEST_EVERY_HOURS }}
           ROUND_CALLS: ${{ vars.ROUND_CALLS }}
           ROUND_EVERY_DAYS: ${{ vars.ROUND_EVERY_DAYS }}
+          ROUND_STOP_PCT: ${{ vars.ROUND_STOP_PCT }}
+          PRIORITY_OFF: ${{ vars.PRIORITY_OFF }}
         run: python crawler/fetch.py

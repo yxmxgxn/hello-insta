@@ -28,6 +28,8 @@ MAX_CALLS に抑え、遡りきれなかった分は D1 の fetch_state に残�
   MAX_CALLS        1回の実行で使う Graph API の呼び出し上限(既定 150)
   ROUND_CALLS      1回の実行で周回に使う上限(既定 10)。Meta の回数制限の使用率が 50% を超えたら、上限前でも周回をやめる
   ROUND_EVERY_DAYS 1人を周回し直す間隔(日。既定 7)
+  ROUND_STOP_PCT   周回をやめる使用率(%。既定 50)
+  PRIORITY_OFF     1 にすると、宮本さんの新着を「常に最新」にせず、他の人と同じ扱いにする(遡りと本文の保存を急ぐあいだだけ)
 """
 
 import csv
@@ -62,7 +64,9 @@ PERSONAL_EVERY = 168 * 3600
 # 何があっても新着を常に最新にしておく人(サイトの編集に使う)。LATEST_EVERY にかかわらず
 # PRIORITY_EVERY ごとに見て、新着を見る番の一番先に回す(回数制限で止まる前に必ず見る)。1回1呼び出しなので軽い。
 # 宮本佳林さんは絶対。個人アカウントの miyamoto_mg は公式APIでは取れないので、ここには入れない(Apify か IG取得)
-PRIORITY = ["karin_miyamoto.official"]
+# 遡りと本文の保存を急ぐあいだは、リポジトリの Variables の PRIORITY_OFF=1 で、宮本さんも他の人と同じ扱いにできる(数日遅れてよいとき)。
+# 値を消せば、もとの「常に最新」に戻る
+PRIORITY = [] if os.environ.get("PRIORITY_OFF") == "1" else ["karin_miyamoto.official"]
 # 周回: 遡りを終えた人の投稿を、新着とも遡りとも別のカーソルで、新しい方から全部読み直す。
 # 1回の実行で使うのは ROUND_CALLS 回まで(回数制限まで使い切ると、次の回の新着、とくに宮本さんが止まるため)。
 # 毎時10回なら1日240回ほどで、10万件(約2,000回)を1週間ほどで一周する
@@ -70,6 +74,9 @@ ROUND_CALLS = int(os.environ.get("ROUND_CALLS") or 10)
 ROUND_EVERY = float(os.environ.get("ROUND_EVERY_DAYS") or 7) * 86400
 # 宮本さんは毎日周回する(書き直しも消したのも、すぐそろえる)
 PRIORITY_ROUND_EVERY = 86400
+# 本文がまだ入っていない投稿(公式APIで入っているもの)がある人は、周回の間隔(ROUND_EVERY)を待たず、これだけ空ければ周回する。
+# 本文を入れるのを急ぐため。周回で読めない投稿が残る人が、毎時周回で独り占めしないよう、1日に1回までにする
+CAPTION_ROUND_EVERY = 86400
 PRIORITY_EVERY = 3 * 3600
 
 # karin-archive の SNS一覧スプシ(accounts シート)。
@@ -358,7 +365,8 @@ asking = list(OPTIONAL)
 usage_pct = 0
 # どの値(x-app-usage か x-business-use-case-usage の、call_count / total_cputime / total_time)が大きいかを見るため、値ごとの最大も覚える
 usage_detail: dict[str, float] = {}
-ROUND_STOP_PCT = 50
+# 周回をやめる使用率。回数制限の余裕を見て、Variables の ROUND_STOP_PCT で変えられる(既定 50)
+ROUND_STOP_PCT = int(os.environ.get("ROUND_STOP_PCT") or 50)
 BACKFILL_STOP_PCT = 70
 
 
@@ -631,6 +639,7 @@ def main() -> int:
         # 3周目: 周回。遡りを終えた人を、周回の途中の人 → 前に周回してから長い人の順に。宮本さんは一番先・毎日
         round_from = calls
         round_before, priority_round_before = before(ROUND_EVERY), before(PRIORITY_ROUND_EVERY)
+        caption_round_before = before(CAPTION_ROUND_EVERY)
         def round_due(t: dict) -> bool:
             st = state.get(t["username"], {})
             if not st.get("done") or st.get("last_error") == PERSONAL or not st.get("latest_at"):
@@ -638,10 +647,13 @@ def main() -> int:
             if st.get("round_after"):
                 return True
             last = st.get("round_at") or ""
+            if (st.get("nocap") or 0) > 0 and last < caption_round_before:
+                return True
             return last < (priority_round_before if t["username"] in PRIORITY else round_before)
         rounds = sorted((t for t in targets if round_due(t)),
                         key=lambda t: (t["username"] not in PRIORITY,
                                        not state[t["username"]].get("round_after"),
+                                       -(state[t["username"]].get("nocap") or 0),
                                        state[t["username"]].get("round_at") or ""))
         round_limit = min(max_calls, calls + ROUND_CALLS)
         for t in rounds:
