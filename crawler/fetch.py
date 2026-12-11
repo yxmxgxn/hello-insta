@@ -356,6 +356,8 @@ asking = list(OPTIONAL)
 # 制限に当たる前に自分から控える: 周回は ROUND_STOP_PCT、遡りは BACKFILL_STOP_PCT を超えたら、その回はやめる
 # (新着、とくに宮本さんの分は止めない)。ROUND_CALLS を上げても、ここで頭打ちになる
 usage_pct = 0
+# どの値(x-app-usage か x-business-use-case-usage の、call_count / total_cputime / total_time)が大きいかを見るため、値ごとの最大も覚える
+usage_detail: dict[str, float] = {}
 ROUND_STOP_PCT = 50
 BACKFILL_STOP_PCT = 70
 
@@ -378,6 +380,8 @@ def note_usage(headers) -> None:
                 v = it.get(k) if isinstance(it, dict) else None
                 if isinstance(v, (int, float)):
                     usage_pct = max(usage_pct, v)
+                    key = ("app" if h == "x-app-usage" else "business") + "." + k
+                    usage_detail[key] = max(usage_detail.get(key, 0), v)
 
 
 def fetch_page(username: str, after: str | None, limit: int = PAGE_SIZE, items: str = "full") -> dict:
@@ -677,6 +681,8 @@ def main() -> int:
           f"遡り未完了 {pending}アカウント")
     print(f"回数制限の使用率(Meta の返事のヘッダー): 最大 {usage_pct}%"
           + (f"。{ROUND_STOP_PCT}% を超えたので周回を控えました" if usage_pct >= ROUND_STOP_PCT else ""))
+    if usage_detail:
+        print("  使用率の内訳: " + " / ".join(f"{k} {v:g}%" for k, v in sorted(usage_detail.items())))
     if rounded:
         print(f"周回: {', '.join(sorted(rounded))}" + (f"(読みきった: {', '.join(finished)})" if finished else ""))
     if failed:
