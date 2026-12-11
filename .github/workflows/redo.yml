@@ -11,7 +11,7 @@ on:
         default: "maria_makino.official,miyaaa0825,koharu_kusumi.official,risa_risa_risadayo,i_am_takahashi"
       max_calls:
         description: Graph API の呼び出し上限
-        default: "150"
+        default: "200"
 
 concurrency:
   group: fetch
@@ -32,8 +32,9 @@ jobs:
           CRAWL_TOKEN: ${{ secrets.CRAWL_TOKEN }}
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
-          MAX_CALLS: ${{ inputs.max_calls }}
-          ONLY_USERS: ${{ inputs.users }}
-          REDO_USERS: ${{ inputs.users }}
+          MAX_CALLS: ${{ inputs.max_calls || '200' }}
+          ONLY_USERS: ${{ inputs.users || 'maria_makino.official,miyaaa0825,koharu_kusumi.official,risa_risa_risadayo,i_am_takahashi' }}
+          REDO_USERS: ${{ github.event_name == 'workflow_dispatch' && inputs.users || '' }}
+          BACKFILL_STOP_PCT: "80"
           PRIORITY_OFF: "1"
         run: python crawler/fetch.py
