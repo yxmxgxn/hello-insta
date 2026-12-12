@@ -2,7 +2,7 @@ name: Redo backfill
 
 # 一時的な作業用(手動で起動する)。指定した人だけ、遡りを最新ページから最初からやり直す。
 # 取り込み済みの投稿は消さず、同じ投稿は上書きされるだけ。ほかの人の新着・遡り・周回は見ない。
-# 起動(手動)した最初の1回だけ最初からやり直し、そのあとは同じ実行の中で20分おきに続きから遡る(5時間半まで)。
+# 起動(手動)した最初の1回だけ最初からやり直し、そのあとは同じ実行の中で1時間おきに続きから遡る(5回=5時間まで)。
 # GitHub の schedule は間引かれてよく抜けるので、毎時の schedule には頼らない。schedule(6時間おき)は、切れたときの控え。
 # 遡りが全員終わるまで続く(終わったら、このワークフローを Disable する)。
 on:
@@ -13,6 +13,9 @@ on:
       users:
         description: ユーザー名(カンマ区切り)
         default: "maria_makino.official,miyaaa0825,koharu_kusumi.official,risa_risa_risadayo,i_am_takahashi"
+      restart:
+        description: 最初からやり直す(true)か、続きから(false)
+        default: "false"
       max_calls:
         description: Graph API の呼び出し上限
         default: "200"
@@ -38,13 +41,13 @@ jobs:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
           MAX_CALLS: ${{ inputs.max_calls || '200' }}
           ONLY_USERS: ${{ inputs.users || 'maria_makino.official,miyaaa0825,koharu_kusumi.official,risa_risa_risadayo,i_am_takahashi' }}
-          REDO_USERS: ${{ github.event_name == 'workflow_dispatch' && inputs.users || '' }}
+          REDO_USERS: ${{ github.event_name == 'workflow_dispatch' && inputs.restart == 'true' && inputs.users || '' }}
           BACKFILL_STOP_PCT: "80"
           PRIORITY_OFF: "1"
         run: |
-          for i in $(seq 1 17); do
+          for i in $(seq 1 5); do
             python crawler/fetch.py | tee out.log
             if grep -q "遡り未完了 0アカウント" out.log; then echo "遡りが全員終わりました"; break; fi
             export REDO_USERS=""
-            sleep 1200
+            sleep 3600
           done
