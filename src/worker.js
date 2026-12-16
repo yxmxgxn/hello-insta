@@ -955,6 +955,21 @@ async function writeWebPosts(env, user, posts, ig_count, known, source) {
   for (const p of posts) {
     const code = String(p.code || "");
     const taken = Number.isFinite(p.taken_at) ? p.taken_at : takenFromCode(code);
+    // 手で入れた本文は、公式APIで入っているのに本文がまだ無い投稿(共同投稿など、API が本文を返さないもの)にだけ入れる。
+    // 公式APIの本文が入っている投稿は、API を正とするので触らない
+    if (source === "manual" && official.has(code) && typeof p.caption === "string" && p.caption) {
+      const oid = byCode && byCode.get(code);
+      if (oid && !oid.startsWith(WEB_ID) && !excerptOf.get(oid)) {
+        stmts.push(env.DB.prepare("UPDATE post SET caption = ?, excerpt = ?, cap_hash = ? WHERE id = ?")
+          .bind(p.caption, makeExcerpt(p.caption), capHash(p.caption), oid));
+        stmts.push(env.DB.prepare("DELETE FROM post_fts WHERE id = ?").bind(oid));
+        const grams = bigrams(normalize(p.caption)).join(" ");
+        if (grams) stmts.push(env.DB.prepare("INSERT INTO post_fts(id, bigram) VALUES(?, ?)").bind(oid, grams));
+        updated++;
+        if (changed.length < CHANGED_MAX) changed.push({ code, before: "", after: makeExcerpt(p.caption) });
+        continue;
+      }
+    }
     if (!/^[A-Za-z0-9_-]+$/.test(code) || !taken || official.has(code)) { skipped++; continue; }
     const id = WEB_ID + code;
     if (byCode && !byCode.has(code)) byCode.set(code, id);   // いま入れる投稿にも、同じ送りの共同投稿者を付けられるように
