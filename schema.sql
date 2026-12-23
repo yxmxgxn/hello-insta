@@ -28,6 +28,10 @@ CREATE TABLE IF NOT EXISTS post_seen (
   at      TEXT NOT NULL,        -- 最後に見た日時(JST)
   via     TEXT NOT NULL         -- import(IG取得) / apify
 );
+-- 記録を始める前に IG取得・Apify で入れた分は、入れた日時を最初の「見た日時」にする(via = past)。手入力で入れた分は入れない。
+-- すでに記録がある投稿は触らない(何度流しても同じ)。「見えなかった」の数には、この past は使わない
+INSERT OR IGNORE INTO post_seen(post_id, at, via)
+  SELECT id, added_at, 'past' FROM post WHERE id LIKE 'web:%' AND added_at IS NOT NULL AND ifnull(source, '') != 'manual';
 CREATE INDEX IF NOT EXISTS post_ts ON post(ts);
 CREATE INDEX IF NOT EXISTS post_account_ts ON post(account, ts);
 

@@ -347,8 +347,8 @@ async function crawlAccountsDetail(env) {
       // 画面から取り込んだ(web:)投稿のうち、IG取得・Apify でプロフィールに見えた数と、最後に見た日時・経路。
       // 「見えなかった」= 最後に見た日時が、その人の最新のスキャン(最後に見た日時の1時間前まで)より古い投稿(Instagram から消えたかもしれない。確かめるのは管理人)
       "(SELECT COUNT(*) FROM post_seen s JOIN post p ON p.id = s.post_id WHERE p.account = a.username AND p.id LIKE 'web:%') AS web_seen, " +
-      "(SELECT COUNT(*) FROM post_seen s JOIN post p ON p.id = s.post_id WHERE p.account = a.username AND p.id LIKE 'web:%' AND s.at < " +
-      "  (SELECT strftime('%Y-%m-%d %H:%M', MAX(s2.at) || ':00', '-1 hour') FROM post_seen s2 JOIN post p2 ON p2.id = s2.post_id WHERE p2.account = a.username)) AS web_missed, " +
+      "(SELECT COUNT(*) FROM post_seen s JOIN post p ON p.id = s.post_id WHERE p.account = a.username AND p.id LIKE 'web:%' AND s.via != 'past' AND s.at < " +
+      "  (SELECT strftime('%Y-%m-%d %H:%M', MAX(s2.at) || ':00', '-1 hour') FROM post_seen s2 JOIN post p2 ON p2.id = s2.post_id WHERE p2.account = a.username AND s2.via != 'past')) AS web_missed, " +
       "(SELECT s.at FROM post_seen s JOIN post p ON p.id = s.post_id WHERE p.account = a.username ORDER BY s.at DESC LIMIT 1) AS seen_last, " +
       "(SELECT s.via FROM post_seen s JOIN post p ON p.id = s.post_id WHERE p.account = a.username ORDER BY s.at DESC LIMIT 1) AS seen_via, " +
       "(SELECT MIN(ts) FROM post WHERE account = a.username) AS first, " +
