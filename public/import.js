@@ -1119,7 +1119,8 @@
         if (x.status === 404) throw new Error("合言葉が違います");
         if (!x.ok) throw new Error(x.d.message || x.d.error || "HTTP " + x.status);
         var d = x.d;
-        msg.textContent = d.skipped ? "飛ばしました（公式APIで入っている投稿か、日時が読めない投稿です）"
+        msg.textContent = d.skipped && d.official_kept ? "飛ばしました（公式APIで本文が入っています。本文の保存がまだの投稿に入れるには、貼った本文の先頭が、入っている抜粋と同じである必要があります。違うなら貼った本文を確かめてください）"
+          : d.skipped ? "飛ばしました（公式APIで入っている投稿か、日時が読めない投稿です）"
           : d.same ? "もう同じ本文が入っています"
           : d.added ? "新しく登録しました" : "本文を更新しました";
         if (!d.skipped && d.collab) msg.textContent += "（連名も記録しました）";

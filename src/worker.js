@@ -952,6 +952,7 @@ async function writeWebPosts(env, user, posts, ig_count, known, source) {
   const stmts = [];
   let added = 0, updated = 0, skipped = 0, same = 0;
   const changed = [];
+  let officialKept = 0;  // 手で入れたが、公式APIの本文が入っているので触らなかった投稿の数
   // 共同投稿: 持ち主(user)の投稿で、個人アカウントの人のプロフィールにも出ていたもの。その人(collab)も共同投稿者として覚える。
   // 公式APIで入っている投稿にも付ける(公式APIの人どうしは API が自動で記録するが、個人アカウントの人は読めないため)
   // posts[].collab は文字列か配列。サイトにいない人は、xo(持ち主)・xc(共同投稿者の配列)で来る(post_credit に覚える)
@@ -974,7 +975,12 @@ async function writeWebPosts(env, user, posts, ig_count, known, source) {
     // 公式APIの本文が入っている投稿は、API を正とするので触らない
     if (source === "manual" && official.has(code) && typeof p.caption === "string" && p.caption) {
       const oid = byCode && byCode.get(code);
-      if (oid && !oid.startsWith(WEB_ID) && !excerptOf.get(oid)) {
+      const have0 = oid ? excerptOf.get(oid) : "";
+      // 抜粋が空の投稿か、抜粋は入っているが本文(caption)がまだ無い投稿で、貼った本文の先頭が入っている抜粋と同じとき
+      const fillable = oid && !oid.startsWith(WEB_ID) &&
+        (!have0 || (noCaption && noCaption.has(oid) && makeExcerpt(p.caption) === have0));
+      if (oid && !oid.startsWith(WEB_ID) && !fillable) officialKept++;
+      if (fillable) {
         stmts.push(env.DB.prepare("UPDATE post SET caption = ?, excerpt = ?, cap_hash = ? WHERE id = ?")
           .bind(p.caption, makeExcerpt(p.caption), capHash(p.caption), oid));
         stmts.push(env.DB.prepare("DELETE FROM post_fts WHERE id = ?").bind(oid));
@@ -1128,7 +1134,7 @@ async function writeWebPosts(env, user, posts, ig_count, known, source) {
   }
   if (stmts.length) await env.DB.batch(stmts);
   await setIgCount(env, user, ig_count);
-  return { ok: true, username: user, added, updated, same, skipped, collab, changed };
+  return { ok: true, username: user, added, updated, same, skipped, collab, changed, official_kept: officialKept };
 }
 
 /* ============================ Apify(個人アカウントの新着) ============================ */
