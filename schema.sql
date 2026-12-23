@@ -21,6 +21,13 @@ CREATE TABLE IF NOT EXISTS post (
   source     TEXT,              -- 最初にどの経路で入ったか: api(公式API)・apify・import(IG取得)・manual(手で入れた)。NULL=不明(この列を足す前に入ったもの)
   caption    TEXT               -- 本文(Instagram に書かれたとおり)。画面には出さない。検索で当たった箇所の前後(excerpt と同じ長さ)を切り出すのにだけ使う
 );
+-- IG取得・Apify で、プロフィールに出ているのを最後に見た日時(履歴は持たず、1投稿1行を上書きする)。
+-- 公式APIが一度も返さない投稿(web:)が、まだ Instagram にあるかを管理人が見る目安(取り込みページだけに出す)。手入力は見たことにしない
+CREATE TABLE IF NOT EXISTS post_seen (
+  post_id TEXT PRIMARY KEY,
+  at      TEXT NOT NULL,        -- 最後に見た日時(JST)
+  via     TEXT NOT NULL         -- import(IG取得) / apify
+);
 CREATE INDEX IF NOT EXISTS post_ts ON post(ts);
 CREATE INDEX IF NOT EXISTS post_account_ts ON post(account, ts);
 

@@ -344,6 +344,13 @@ async function crawlAccountsDetail(env) {
       "(SELECT COUNT(*) FROM post WHERE account = a.username AND caption IS NOT NULL AND caption != '') AS withcap, " +
       // 本文なしのうち、投稿を開いて確かめて、本当に本文がなかったもの(caption が空文字)
       "(SELECT COUNT(*) FROM post WHERE account = a.username AND ifnull(excerpt, '') = '' AND caption = '' AND id LIKE 'web:%') AS nocap_chk, " +
+      // 画面から取り込んだ(web:)投稿のうち、IG取得・Apify でプロフィールに見えた数と、最後に見た日時・経路。
+      // 「見えなかった」= 最後に見た日時が、その人の最新のスキャン(最後に見た日時の1時間前まで)より古い投稿(Instagram から消えたかもしれない。確かめるのは管理人)
+      "(SELECT COUNT(*) FROM post_seen s JOIN post p ON p.id = s.post_id WHERE p.account = a.username AND p.id LIKE 'web:%') AS web_seen, " +
+      "(SELECT COUNT(*) FROM post_seen s JOIN post p ON p.id = s.post_id WHERE p.account = a.username AND p.id LIKE 'web:%' AND s.at < " +
+      "  (SELECT strftime('%Y-%m-%d %H:%M', MAX(s2.at) || ':00', '-1 hour') FROM post_seen s2 JOIN post p2 ON p2.id = s2.post_id WHERE p2.account = a.username)) AS web_missed, " +
+      "(SELECT s.at FROM post_seen s JOIN post p ON p.id = s.post_id WHERE p.account = a.username ORDER BY s.at DESC LIMIT 1) AS seen_last, " +
+      "(SELECT s.via FROM post_seen s JOIN post p ON p.id = s.post_id WHERE p.account = a.username ORDER BY s.at DESC LIMIT 1) AS seen_via, " +
       "(SELECT MIN(ts) FROM post WHERE account = a.username) AS first, " +
       "(SELECT MAX(ts) FROM post WHERE account = a.username) AS last, " +
       "(SELECT permalink FROM post WHERE account = a.username ORDER BY ts DESC LIMIT 1) AS last_url, " +
@@ -453,6 +460,7 @@ async function crawlRemove(request, env) {
         env.DB.prepare("DELETE FROM post_collab WHERE post_id = ?").bind(official.id),
         env.DB.prepare("DELETE FROM post_credit WHERE post_id = ?").bind(official.id),
         env.DB.prepare("DELETE FROM post_order WHERE post_id = ?").bind(official.id),
+        env.DB.prepare("DELETE FROM post_seen WHERE post_id = ?").bind(official.id),
         env.DB.prepare("DELETE FROM post WHERE id = ?").bind(official.id),
       ]);
       return json({ ok: true, removed: 1, official: true });
@@ -557,6 +565,7 @@ async function crawlAccounts(request, env) {
     stmts.push(env.DB.prepare("DELETE FROM post_collab WHERE account = ?1 OR post_id IN (SELECT id FROM post WHERE account = ?1)").bind(u));
     stmts.push(env.DB.prepare("DELETE FROM post_credit WHERE post_id IN (SELECT id FROM post WHERE account = ?)").bind(u));
     stmts.push(env.DB.prepare("DELETE FROM post_order WHERE post_id IN (SELECT id FROM post WHERE account = ?)").bind(u));
+    stmts.push(env.DB.prepare("DELETE FROM post_seen WHERE post_id IN (SELECT id FROM post WHERE account = ?)").bind(u));
     stmts.push(env.DB.prepare("DELETE FROM post WHERE account = ?").bind(u));
     stmts.push(env.DB.prepare("DELETE FROM fetch_state WHERE username = ?").bind(u));
     stmts.push(env.DB.prepare("DELETE FROM account WHERE username = ?").bind(u));
@@ -565,6 +574,7 @@ async function crawlAccounts(request, env) {
   // プロから個人に戻した人なので消さない(対象から外れて active=0 になるだけ)
   for (const u of (Array.isArray(drop) ? drop : []).map(String).filter((u) => u && !keep.has(u))) {
     const official = "SELECT 1 FROM post WHERE account = ?1 AND id NOT LIKE 'web:%'";
+    stmts.push(env.DB.prepare(`DELETE FROM post_seen WHERE post_id IN (SELECT id FROM post WHERE account = ?1) AND NOT EXISTS (${official})`).bind(u));
     stmts.push(env.DB.prepare(`DELETE FROM post_fts WHERE id IN (SELECT id FROM post WHERE account = ?1) AND NOT EXISTS (${official})`).bind(u));
     stmts.push(env.DB.prepare(`DELETE FROM post WHERE account = ?1 AND NOT EXISTS (${official})`).bind(u));
     stmts.push(env.DB.prepare(`DELETE FROM fetch_state WHERE username = ?1 AND NOT EXISTS (${official})`).bind(u));
@@ -811,6 +821,7 @@ async function crawlGoneDecide(request, env) {
       env.DB.prepare("DELETE FROM post_collab WHERE post_id = ?").bind(String(id)),
       env.DB.prepare("DELETE FROM post_credit WHERE post_id = ?").bind(String(id)),
       env.DB.prepare("DELETE FROM post_order WHERE post_id = ?").bind(String(id)),
+      env.DB.prepare("DELETE FROM post_seen WHERE post_id = ?").bind(String(id)),
       env.DB.prepare("DELETE FROM post WHERE id = ?").bind(String(id)),
     ]);
   } else if (action === "keep") {
@@ -1015,6 +1026,18 @@ async function writeWebPosts(env, user, posts, ig_count, known, source) {
       // 本文を書き直した投稿の、前と後の先頭(取り込み画面に出す。管理人だけが見る)
       if (changed.length < CHANGED_MAX) changed.push({ code, before: excerptOf.get(id) || "", after: makeExcerpt(p.caption) });
     } else added++;
+  }
+  // プロフィールで見えた投稿は、最後に見た日時と経路を上書きする(手入力は見たことにしない)
+  if (source && source !== "manual" && byCode) {
+    const at = nowJst();
+    const seenIds = new Set();
+    for (const p of posts) {
+      const pid = byCode.get(String(p.code || ""));
+      if (pid && !seenIds.has(pid)) {
+        seenIds.add(pid);
+        stmts.push(env.DB.prepare("INSERT INTO post_seen(post_id, at, via) VALUES(?, ?, ?) ON CONFLICT(post_id) DO UPDATE SET at = excluded.at, via = excluded.via").bind(pid, at, source));
+      }
+    }
   }
   let collab = 0;
   if ((collabs.length || credits.length || ordered.length || headers.length) && byCode) {

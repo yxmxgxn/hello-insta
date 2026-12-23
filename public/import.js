@@ -952,6 +952,15 @@
           cc.textContent = "＋共同 " + a.collab + "（持ち主は別の人）";
           cnt.appendChild(cc);
         }
+        // 公式APIが返さない投稿(取込)が、プロフィールで最後に見えた日時と経路(IG取得/Apify)。見えなかった数は、Instagram から消えたかもしれない(自動では消さない)
+        if (web) {
+          var sn = document.createElement("small");
+          sn.textContent = "プロフィールで確認 " + (a.web_seen || 0) + "/" + web +
+            (a.seen_last ? "（最後 " + lastLabel(a.seen_last) + " " + (a.seen_via === "apify" ? "Apify" : "IG取得") + "）" : "") +
+            (a.web_missed ? " ・見えなかった " + a.web_missed : "");
+          sn.title = "公式APIが返さない（取込の）投稿のうち、IG取得・Apify でプロフィールに出ているのを見た数。見えなかった = 最新のスキャンで出てこなかった投稿（消えたかもしれない。確かめるのは管理人）";
+          cnt.appendChild(sn);
+        }
         // 本文を持っていない投稿の数(本文なしの投稿は除く)。周回・取り込み直しで減る
         var left = Math.max(0, a.posts - (a.nocap || 0) - (a.withcap || 0));
         // 押すと、その人の、まだ本文が入っていない投稿の一覧(開いて本文を入れる)
