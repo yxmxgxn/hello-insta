@@ -956,7 +956,7 @@
         if (web) {
           var sn = document.createElement("small");
           sn.textContent = "プロフィールで確認 " + (a.web_seen || 0) + "/" + web +
-            (a.seen_last ? "（最後 " + lastLabel(a.seen_last) + " " + (a.seen_via === "apify" ? "Apify" : "IG取得") + "）" : "") +
+            (a.seen_last ? "（最後 " + lastLabel(a.seen_last) + " " + (a.seen_via === "apify" ? "Apify" : a.seen_via === "past" ? "取込時" : "IG取得") + "）" : "") +
             (a.web_missed ? " ・見えなかった " + a.web_missed : "");
           sn.title = "公式APIが返さない（取込の）投稿のうち、IG取得・Apify でプロフィールに出ているのを見た数。見えなかった = 最新のスキャンで出てこなかった投稿（消えたかもしれない。確かめるのは管理人）";
           cnt.appendChild(sn);
